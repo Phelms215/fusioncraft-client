@@ -35,7 +35,8 @@ import java.util.function.Function;
  * @param sendHint the "to: room" label beside the strip
  * @param cornerBadges the HUD's corner strip shows a badge per room with unread lines
  * @param cornerOpacity the HUD's corner strip, from 20 to 100 (%)
- * @param hideHotbarInChat while chat is open, the hotbar and the bars above it aren't drawn, so the strip has the row
+ * @param hideHotbarInChat while chat is open, the hotbar and the bars above it aren't drawn, so the strip has the row.
+ *     Off by default (the hotbar shows, and the strip stops before it and scrolls)
  */
 public record Config(boolean enabled, boolean sendHello, int history, Unread unread, Layout layout, int gap,
 		TabStyle tabStyle, Tint tint, boolean tagBar, boolean sendHint, Map<String, Integer> colours,
@@ -54,7 +55,7 @@ public record Config(boolean enabled, boolean sendHello, int history, Unread unr
 	/** The defaults are the approved design's look: standard tabs, 2 px apart, translucent, medium tint. */
 	public static final Config DEFAULTS = new Config(true, true, 400, Unread.BADGES, Layout.STANDARD, 2,
 			TabStyle.TRANSLUCENT, Tint.MEDIUM, true, true, Colours.PALETTE, Map.of(), Set.of(), Set.of(), Hiding.CHAT_OPEN, 8,
-			false, true, 100, true);
+			false, true, 100, false);
 
 	public Config {
 		colours = Collections.unmodifiableMap(rgb(colours, Integer.MAX_VALUE));

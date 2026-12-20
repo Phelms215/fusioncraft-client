@@ -74,7 +74,7 @@
 	"chatrooms.settings.hide_hotbar_in_chat": "Hotbar in chat",
 	"chatrooms.settings.hide_hotbar_in_chat.hide": "Hide",
 	"chatrooms.settings.hide_hotbar_in_chat.show": "Show",
-	"chatrooms.settings.hide_hotbar_in_chat.help": "While you're typing, the hotbar and hearts step aside so every tab fits. With Show, the tabs stop before the hotbar and scroll.",
+	"chatrooms.settings.hide_hotbar_in_chat.help": "With Show, the tabs stop before the hotbar and scroll. Hide moves the hotbar and hearts aside while you're typing, so every tab fits.",
 	"chatrooms.settings.enabled": "Chat tabs",
 	"chatrooms.settings.enabled.help": "Off leaves chat as in plain Minecraft, from the next time you start the game. You can still open these settings with their key or from Mod Menu.",
 	"chatrooms.settings.history": "Chat history: %s lines",

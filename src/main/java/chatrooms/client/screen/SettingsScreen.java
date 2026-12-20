@@ -330,7 +330,7 @@ public final class SettingsScreen extends Screen {
 				onOff(l, row(3), "enabled", config.enabled(), v -> set(config.toBuilder().enabled(v).build())),
 				new Slider(r, row(3), "history", Config.MIN_HISTORY, Config.MAX_HISTORY, 50, config.history(),
 						v -> preview(config.toBuilder().history(v).build()), this::commit),
-				cycle(l, row(4), "hide_hotbar_in_chat", new Boolean[] {true, false}, config.hideHotbarInChat(),
+				cycle(l, row(4), "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
 						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build())));
 	}
 

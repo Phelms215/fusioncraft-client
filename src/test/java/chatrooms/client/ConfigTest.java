@@ -87,7 +87,7 @@ class ConfigTest {
 		List<String> problems = new ArrayList<>();
 		assertEquals(c, Config.parse(c.toJson(), problems), "so it reloads exactly as built");
 		assertTrue(problems.isEmpty(), problems.toString());
-		assertTrue(Config.DEFAULTS.hideHotbarInChat(), "the hotbar hides while chat is open by default");
+		assertFalse(Config.DEFAULTS.hideHotbarInChat(), "the hotbar shows while chat is open by default");
 	}
 
 	@Test
@@ -120,7 +120,7 @@ class ConfigTest {
 				.layout(Config.Layout.COMPACT).gap(0).tabStyle(Config.TabStyle.TEXT_ONLY).tint(Config.Tint.STRONG).tagBar(false)
 				.sendHint(false).colours(colours).roomColours(Map.of("group.builders", 0xabcdef))
 				.hiddenRooms(Set.of("events", "world.survival")).shownRooms(Set.of("staff")).hiding(Config.Hiding.AUTO_HIDE)
-				.autoHideSeconds(12).mouseOver(true).cornerBadges(false).cornerOpacity(60).hideHotbarInChat(false).build();
+				.autoHideSeconds(12).mouseOver(true).cornerBadges(false).cornerOpacity(60).hideHotbarInChat(true).build();
 		Config back = Config.parse(c.toJson(), problems);
 		assertTrue(problems.isEmpty(), problems.toString());
 		assertEquals(c, back);
