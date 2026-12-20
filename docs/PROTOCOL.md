@@ -122,7 +122,7 @@ which hello negotiates. New kinds and flags need no new version: old clients rea
 
 ## 8. Test vectors
 
-Bodies only (the channel id is the payload's). `tools/vectors.py` makes them with a reference encoder.
+Bodies only (the channel id is the payload's).
 
 | Message | Bytes | Body (hex) |
 |---|---|---|

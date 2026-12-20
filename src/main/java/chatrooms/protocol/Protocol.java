@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * The chat rooms protocol, version 1 (docs/PROTOCOL.md): its four messages, their byte layouts and every rule a field
- * has. Plain Java with no Minecraft classes, so a 1.21.1 build reuses it. Decoding never throws: a payload that breaks a
+ * has. Plain Java with no Minecraft classes. Decoding never throws: a payload that breaks a
  * rule, or is over its channel's limit, is empty (ignored whole). Encoding refuses what decoding would refuse.
  */
 public final class Protocol {
@@ -43,7 +43,7 @@ public final class Protocol {
 	public static final int HIDDEN_BY_DEFAULT = 4;
 
 	private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9._-]{0,47}");
-	private static final Set<String> KINDS = Set.of("events", "world", "near", "network", "private", "group");
+	private static final Set<String> KINDS = Set.of("events", "world", "near", "network", "private", "party", "group");
 
 	public record Hello(int min, int max) {
 	}

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.ChatComponent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** The lines the chat shows now (newest first) and everything it keeps: the spike's self-test reads them. */
+/** The lines the chat shows now (newest first) and everything it keeps: the self-test reads them. */
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
 	@Accessor("trimmedMessages")

@@ -125,6 +125,7 @@ class ProtocolTest {
 		assertEquals("Bold", Protocol.displayLabel("Bold§"), "a § at the end goes too");
 		assertEquals("other", new Room("x", "X", "weather", 0).knownKind());
 		assertEquals("network", THREE.get(2).knownKind());
+		assertEquals("party", new Room("party", "Party", "party", 3).knownKind(), "party is a kind (PROTOCOL.md section 2)");
 		assertTrue(THREE.get(2).sendable() && THREE.get(2).countsUnread() && !THREE.get(2).hiddenByDefault());
 	}
 }

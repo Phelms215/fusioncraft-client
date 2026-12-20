@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The tabs filter the display side only (design section 3; never vanilla's message filter, which drops a line for good).
+ * The tabs filter the display side only (never vanilla's message filter, which drops a line for good).
  * addMessageToDisplayQueue builds the visible lines from a message, both when it arrives and when refreshTrimmedMessages
  * rebuilds them on a tab switch; a line the active tab hides isn't added there, and stays in the history.
  * Unread counts only lines that reach the history (addMessageToQueue), so a line vanilla drops is never counted.

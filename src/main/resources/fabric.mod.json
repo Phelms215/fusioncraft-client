@@ -6,6 +6,11 @@
 	"description": "FusionCraft's client mod. Its first feature is chat tabs, for servers that sort their chat into rooms (the chat rooms protocol). With other servers, chat stays vanilla.",
 	"icon": "assets/chatrooms/icon.png",
 	"license": "PolyForm-Noncommercial-1.0.0",
+	"contact": {
+		"homepage": "https://fusioncraft.org/client",
+		"sources": "https://github.com/Phelms215/fusioncraftclient",
+		"issues": "https://github.com/Phelms215/fusioncraftclient/issues"
+	},
 	"environment": "client",
 	"entrypoints": {
 		"client": [

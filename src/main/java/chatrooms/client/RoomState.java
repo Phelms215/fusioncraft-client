@@ -95,7 +95,7 @@ public final class RoomState {
 		return false;
 	}
 
-	// ---------------------------------------------------------------- tabs and unread (design section 3)
+	// ---------------------------------------------------------------- tabs and unread (PROTOCOL.md sections 2 to 4)
 
 	private final java.util.Map<String, Integer> unread = new java.util.HashMap<>();
 

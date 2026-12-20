@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * config/chatrooms.json (design section 3): on or off, whether to send hello, how many messages the chat keeps, and the
+ * config/chatrooms.json: on or off, whether to send hello, how many messages the chat keeps, and the
  * unread badges. No chat text is ever saved. A missing file is written with the defaults; a bad value keeps its default
  * and is reported.
  */
