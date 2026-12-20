@@ -5,7 +5,7 @@ plugins {
 }
 
 base {
-	archivesName = 'chatrooms'
+	archivesName = 'FusionCraft-Client'
 }
 
 java {

@@ -308,10 +308,9 @@ public final class SettingsScreen extends Screen {
 				onOff(l, row(2), "tag_bar", config.tagBar(), v -> set(config.toBuilder().tagBar(v).build())),
 				cycle(r, row(2), "unread", Config.Unread.values(), config.unread(), v -> v.key,
 						v -> set(config.toBuilder().unread(v).build())),
-				onOff(l, row(3), "send_hint", config.sendHint(), v -> set(config.toBuilder().sendHint(v).build())),
 				Button.builder(Component.translatable("chatrooms.settings.tab_colors"), b -> showSection(0))
 						.tooltip(Tooltip.create(Component.translatable("chatrooms.settings.tab_colors.help")))
-						.bounds(r, row(3), COLUMN, 20).build());
+						.bounds(l, row(3), COLUMN, 20).build());
 	}
 
 	private List<AbstractWidget> hidingSection() {
@@ -328,11 +327,26 @@ public final class SettingsScreen extends Screen {
 				new Slider(r, row(2), "corner_opacity", Config.MIN_CORNER_OPACITY, Config.MAX_CORNER_OPACITY, 5,
 						config.cornerOpacity(), v -> preview(config.toBuilder().cornerOpacity(v).build()), this::commit),
 				onOff(l, row(3), "enabled", config.enabled(), v -> set(config.toBuilder().enabled(v).build())),
-				new Slider(r, row(3), "history", Config.MIN_HISTORY, Config.MAX_HISTORY, 50, config.history(),
-						v -> preview(config.toBuilder().history(v).build()), this::commit),
+				historySlider(r, row(3)),
 				cycle(l, row(4), "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
 						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build())));
 	}
+
+	/**
+	 * Chat history. More Chat History, when it's installed (our modpack has it, from Fabulously Optimized's set), fixes
+	 * the history itself after the client does, so the slider would do nothing: it's greyed and says so instead.
+	 */
+	private AbstractWidget historySlider(int x, int y) {
+		Slider s = new Slider(x, y, "history", Config.MIN_HISTORY, Config.MAX_HISTORY, 50, config.history(),
+				v -> preview(config.toBuilder().history(v).build()), this::commit);
+		if (FabricLoader.getInstance().isModLoaded(MORE_CHAT_HISTORY)) {
+			s.setByMod();
+		}
+		return s;
+	}
+
+	/** More Chat History's mod id (its fabric.mod.json). */
+	static final String MORE_CHAT_HISTORY = "morechathistory";
 
 	private <V> CycleButton<V> cycle(int x, int y, String name, V[] values, V initial, Function<V, String> key,
 			Consumer<V> changed) {
@@ -386,9 +400,20 @@ public final class SettingsScreen extends Screen {
 			return TabRows.step(value, min, max, step);
 		}
 
+		private boolean setByMod;
+
+		/** Another mod decides this setting: greyed, saying so, and never applied. */
+		void setByMod() {
+			setByMod = true;
+			active = false;
+			setTooltip(Tooltip.create(Component.translatable("chatrooms.settings." + name + ".mod.help")));
+			updateMessage();
+		}
+
 		@Override
 		protected void updateMessage() {
-			setMessage(Component.translatable("chatrooms.settings." + name, whole()));
+			setMessage(setByMod ? Component.translatable("chatrooms.settings." + name + ".mod")
+					: Component.translatable("chatrooms.settings." + name, whole()));
 		}
 
 		@Override

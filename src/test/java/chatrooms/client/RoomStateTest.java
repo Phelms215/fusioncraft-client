@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import chatrooms.protocol.Protocol;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -81,6 +82,25 @@ class RoomStateTest {
 		assertFalse(s.select("weather"), "an unlisted room can't be picked");
 		s.reset();
 		assertEquals(0, s.hidden());
+	}
+
+	/** Only the open tab can be sent to: a sendable room is its own; All's is Network; Events has none. */
+	@Test
+	void typingGoesToTheOpenTab() {
+		RoomState s = new RoomState();
+		assertTrue(s.canType(), "no rooms: vanilla chat");
+		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("events", "Events", "events", 0),
+				new Protocol.Room("world.survival", "This World", "world", 3), new Protocol.Room("network", "Network", "network", 3),
+				new Protocol.Room("private", "Private", "private", 3)), "network"));
+		assertEquals(Optional.of("network"), s.typingRoom(""), "All sends to Network");
+		assertEquals(Optional.of("world.survival"), s.typingRoom("world.survival"));
+		assertEquals(Optional.of("private"), s.typingRoom("private"));
+		assertEquals(Optional.empty(), s.typingRoom("events"), "Events can't be typed into");
+		assertTrue(s.canType(), "All is open");
+		assertTrue(s.select("events"));
+		assertFalse(s.canType(), "Events is open");
+		assertTrue(s.select("private"));
+		assertTrue(s.canType());
 	}
 
 	/** The player's settings: their own hidden rooms go behind more; a server-hidden one they chose to show comes out. */

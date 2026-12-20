@@ -63,6 +63,72 @@ public final class Strip {
 		return w;
 	}
 
+	/** A collapsed tab's padding, both sides together: the design's 3 a side, or the layout's own if that's less. */
+	static int letterPad(Config c) {
+		return Math.min(6, c.layout().padding);
+	}
+
+	/** A tab as its letter, the strip's collapsed form: the label's first character; its colour and count stay. */
+	public static Tab letter(Tab t) {
+		String l = t.label().isEmpty() ? "?" : t.label().substring(0, Character.charCount(t.label().codePointAt(0)));
+		return new Tab(t.id(), l, t.colour(), t.unread());
+	}
+
+	/** Whether every room tab fits whole within limit, with "+N" and the gear: then nothing collapses or scrolls. */
+	public static boolean fitsWhole(List<Integer> widths, int moreW, boolean gear, Config c, int limit) {
+		int total = 2;
+		for (int w : widths) {
+			total += w + c.gap();
+		}
+		return total + (moreW > 0 ? moreW + c.gap() : 0) + (gear ? c.layout().height : 0) <= limit;
+	}
+
+	/** The collapsed strip's widths: tab whole is whole, every other one its letter (with its badge, as a whole tab). */
+	public static List<Integer> collapsedWidths(List<Tab> tabs, int whole, int open, Config c, ToIntFunction<String> width) {
+		List<Integer> out = new ArrayList<>();
+		for (int k = 0; k < tabs.size(); k++) {
+			out.add(k == whole ? tabWidth(tabs.get(k), k == open, c, width)
+					: tabWidth(letter(tabs.get(k)), k == open, c, width) - c.layout().padding + letterPad(c));
+		}
+		return out;
+	}
+
+	/**
+	 * The collapsed strip's whole tab, and the stretch of the row (zoneLeft to zoneRight) where the pointer keeps it
+	 * whole. Off the row, it's the open tab with no zone.
+	 */
+	public record Hover(int whole, int zoneLeft, int zoneRight) {
+		boolean holds(int x) {
+			return x >= zoneLeft && x < zoneRight;
+		}
+	}
+
+	/**
+	 * Which tab is whole in the collapsed strip: the one under the pointer in the strip as drawn (shown's whole tab), so
+	 * the player gets what they point at. It stays whole while the pointer is in the zone made of its place as drawn and
+	 * its place once whole, since making it whole moves it (a whole open tab to its left shrinks), and that mustn't
+	 * hand it straight to another tab. Off the row (pointerX -1), or on nothing, the open tab.
+	 */
+	public static Hover hover(List<Tab> tabs, int open, int moreW, boolean gear, Config c, ToIntFunction<String> width,
+			int pointerX, Hover shown) {
+		if (pointerX < 0) {
+			return new Hover(open, -1, -1);
+		}
+		if (shown != null && shown.holds(pointerX)) {
+			return shown;
+		}
+		int drawn = shown == null ? open : shown.whole();
+		List<Placed> now = place(collapsedWidths(tabs, drawn, open, c, width), moreW, gear, c);
+		for (int k = 0; k < tabs.size(); k++) {
+			Placed p = now.get(k);
+			if (pointerX >= p.x() && pointerX < p.x() + p.w()) {
+				Placed then = place(collapsedWidths(tabs, k, open, c, width), moreW, gear, c).get(k);
+				return new Hover(k, Math.min(p.x(), then.x()), Math.max(p.x() + p.w(), then.x() + then.w()));
+			}
+		}
+		return new Hover(open, -1, -1);
+	}
+
 	public static int moreWidth(int hidden, Config c, ToIntFunction<String> width) {
 		return width.applyAsInt("+" + hidden) + c.layout().padding;
 	}
@@ -96,12 +162,21 @@ public final class Strip {
 
 	/** A room tab, as the approved design draws it. */
 	public static void paintTab(Canvas g, Placed p, int y, Tab t, boolean open, boolean hover, Config c) {
+		paintTab(g, p, y, t, open, hover, c, c.layout().padding);
+	}
+
+	/** A collapsed tab: its letter on its colour line, with its badge; the open one keeps its wash and rim. */
+	public static void paintLetter(Canvas g, Placed p, int y, Tab t, boolean open, boolean hover, Config c) {
+		paintTab(g, p, y, letter(t), open, hover, c, letterPad(c));
+	}
+
+	private static void paintTab(Canvas g, Placed p, int y, Tab t, boolean open, boolean hover, Config c, int pad) {
 		int h = c.layout().height;
 		body(g, p, y, h, t.colour(), open, hover, c);
 		if (p.divider()) {
 			g.fill(p.x() + p.w() - 1, y + 2, p.x() + p.w(), y + h - 2, argb(110, 0x000000));
 		}
-		int tx = p.x() + c.layout().padding / 2;
+		int tx = p.x() + pad / 2;
 		int ty = y + (c.layout() == Config.Layout.STANDARD ? 3 : 1);
 		g.text(t.label(), tx, ty, open ? TEXT_OPEN : hover ? TEXT_HOVER : TEXT, true);
 		if (t.unread() > 0 && !open && c.badges()) {

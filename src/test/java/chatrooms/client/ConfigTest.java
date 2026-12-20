@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -169,5 +171,22 @@ class ConfigTest {
 		assertEquals(c, Config.parse(Files.readString(file), problems));
 		assertTrue(problems.isEmpty(), problems.toString());
 		assertFalse(Files.exists(dir.resolve("config/chatrooms.json.tmp")));
+	}
+
+	/** A later default must reach players who never changed that setting, so the file never holds a default. */
+	@Test
+	void theFileHoldsOnlyWhatThePlayerChanged() {
+		assertEquals("{}\n", Config.DEFAULTS.toJson(), "a first start pins no default");
+		Config c = Config.DEFAULTS.toBuilder().tint(Config.Tint.STRONG).build();
+		JsonObject o = JsonParser.parseString(c.toJson()).getAsJsonObject();
+		assertEquals(Set.of("tint"), o.keySet());
+		Map<String, Integer> colours = new TreeMap<>(Colours.PALETTE);
+		colours.put("network", 0x123456);
+		JsonObject k = JsonParser.parseString(Config.DEFAULTS.toBuilder().colours(colours).build().toJson()).getAsJsonObject();
+		assertEquals(Set.of("colours"), k.keySet());
+		assertEquals(Set.of("network"), k.getAsJsonObject("colours").keySet(), "only the colour that was changed");
+		List<String> problems = new ArrayList<>();
+		assertEquals(c, Config.parse(c.toJson(), problems), "a missing key reads as the default");
+		assertTrue(problems.isEmpty(), problems.toString());
 	}
 }

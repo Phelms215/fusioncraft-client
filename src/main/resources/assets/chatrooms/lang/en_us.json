@@ -48,8 +48,6 @@
 	"chatrooms.settings.unread.numbers": "Numbers",
 	"chatrooms.settings.unread.off": "Off",
 	"chatrooms.settings.unread.help": "How a tab shows messages you haven't read: a colored badge, a plain number, or nothing.",
-	"chatrooms.settings.send_hint": "Send-to label",
-	"chatrooms.settings.send_hint.help": "Shows which room your message will go to, at the right of the tabs.",
 	"chatrooms.settings.tab_colors": "Tab colors...",
 	"chatrooms.settings.tab_colors.help": "Choose a color for each tab.",
 	"chatrooms.settings.show": "Show",
@@ -79,8 +77,18 @@
 	"chatrooms.settings.enabled.help": "Off leaves chat as in plain Minecraft, from the next time you start the game. You can still open these settings with their key or from Mod Menu.",
 	"chatrooms.settings.history": "Chat history: %s lines",
 	"chatrooms.settings.history.help": "How many chat lines you can scroll back through.",
+	"chatrooms.settings.history.mod": "Chat history: set by mod",
+	"chatrooms.settings.history.mod.help": "More Chat History is installed, so it decides how many lines are kept.",
 	"chatrooms.picker.title": "Color for %s",
 	"chatrooms.picker.hex": "Hex code",
 	"chatrooms.picker.hex.hint": "#RRGGBB",
-	"chatrooms.picker.default": "Default"
+	"chatrooms.picker.default": "Default",
+	"chatrooms.settings.recipient_next": "Next recipient",
+	"chatrooms.settings.recipient_previous": "Previous recipient",
+	"chatrooms.settings.recipient.help": "In Private, switch who you're writing to.",
+	"chatrooms.to.usage": "Usage: /to <name>",
+	"chatrooms.to.now": "Now writing to %s in Private.",
+	"chatrooms.to.offline": "%s isn't online.",
+	"chatrooms.to.self": "You can't write to yourself.",
+	"chatrooms.to.no_private": "There's no Private tab on this server."
 }

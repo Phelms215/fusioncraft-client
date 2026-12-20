@@ -54,7 +54,10 @@ public final class Net {
 			}
 			// Fabric can fire DISCONNECT on Netty's thread (Connection.channelInactive), and RoomState is client-thread
 			// only, so the reset goes to the client thread, where ROOMS, TAG and JOIN already run.
-			client.execute(ChatRoomsClient.STATE::reset);
+			client.execute(() -> {
+				ChatRoomsClient.STATE.reset();
+				ChatRoomsClient.RECIPIENTS.reset();
+			});
 		});
 	}
 

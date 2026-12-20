@@ -20,8 +20,13 @@ It needs Fabric Loader 0.20.1 or later, Fabric API and Java 25.
   to switch. The chat's background takes on the open room's colour.
 - A badge on a tab counts lines you haven't seen there; opening the tab clears it.
 - Rooms you've hidden (and rooms the server hides) wait behind **+N**: click it for the list.
-- When the tabs don't all fit, scroll them with the mouse wheel over the strip, or the **<** and **>** buttons.
-- "to: Network" (or the like) on the right says where the server sends what you type.
+- When the tabs don't all fit (with the hotbar showing, say), every tab but one shrinks to its first letter, keeping
+  its colour and unread count; point at a letter and that tab opens out to its full name.
+- You type into the tab that's open: **All** sends to Network, and a tab you can't type in (**Events**) greys out the
+  chat box. Links and buttons in chat still work there.
+- In **Private**, a chip at the left of the chat box shows who you're writing to. Click it to pick anyone online, or
+  type `/to <name>`; Ctrl+R and Ctrl+Q switch between the people you've written to. With nobody picked, typing replies
+  to your last whisper.
 - With chat closed, a small strip in the corner can show the open room and the rooms with unread lines (see Hiding).
 
 ## Settings
@@ -31,16 +36,19 @@ Menu. Every change shows at once.
 
 - **Tabs**: which rooms get a tab, and each room's colour.
 - **Look**: standard or compact tabs, with or without a gap, solid, see-through or text-only tabs, how strong the chat's
-  colour is, the colour bar beside each chat line, unread badges or numbers, and the "to:" label.
+  colour is, the colour bar beside each chat line, and unread badges or numbers.
 - **Hiding**: when the tabs show (only with chat open, always, for a few seconds after new lines, or by a key), whether
   they expand when the mouse is over them, the corner strip's badges and opacity, whether the hotbar shows while chat
-  is open, how many lines the chat keeps, and the chat tabs on or off (off is vanilla chat, from the next start).
+  is open, how many lines the chat keeps (set by More Chat History instead, if you have it), and the chat tabs on or
+  off (off is vanilla chat, from the next start).
 - **Controls**: next and previous tab, show or hide the tabs, open the settings, and go to tab 1 to 9 or to All. They're
   also under "FusionCraft Client" in Options, Controls, Key Binds. All start unbound. Pick keys that don't type a
   character: with chat open, a tab key acts instead of typing, so a letter or number bound to one couldn't be typed
-  (Show or hide tabs is the exception: it types as normal with chat open).
+  (Show or hide tabs is the exception: it types as normal with chat open). Next and previous recipient are Ctrl+R and
+  Ctrl+Q, with chat open in Private.
 
-The game saves your settings in `config/chatrooms.json`. One switch lives only there: `"send_hello": false` stops
+The game saves the settings you change in `config/chatrooms.json` (the ones you never changed follow the mod's
+defaults, so a later version's new default reaches you). One switch lives only there: `"send_hello": false` stops
 the mod telling servers it's installed, so no server sends rooms and chat stays vanilla everywhere.
 
 The mod saves nothing else: no chat text, no room lists.

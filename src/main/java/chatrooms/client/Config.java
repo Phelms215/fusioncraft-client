@@ -417,40 +417,89 @@ public record Config(boolean enabled, boolean sendHello, int history, Unread unr
 		return fallback;
 	}
 
+	/**
+	 * The file's text: only the settings that differ from DEFAULTS, so a first start writes {} and a later version's new
+	 * default still reaches a player who never changed that setting (a missing key reads as the default).
+	 */
 	public String toJson() {
 		JsonObject o = new JsonObject();
-		o.addProperty("enabled", enabled);
-		o.addProperty("send_hello", sendHello);
-		o.addProperty("history", history);
-		o.addProperty("unread", unread.key);
-		o.addProperty("layout", layout.key);
-		o.addProperty("gap", gap);
-		o.addProperty("tab_style", tabStyle.key);
-		o.addProperty("tint", tint.key);
-		o.addProperty("tag_bar", tagBar);
-		o.addProperty("send_hint", sendHint);
+		Config d = DEFAULTS;
+		if (enabled != d.enabled) {
+			o.addProperty("enabled", enabled);
+		}
+		if (sendHello != d.sendHello) {
+			o.addProperty("send_hello", sendHello);
+		}
+		if (history != d.history) {
+			o.addProperty("history", history);
+		}
+		if (unread != d.unread) {
+			o.addProperty("unread", unread.key);
+		}
+		if (layout != d.layout) {
+			o.addProperty("layout", layout.key);
+		}
+		if (gap != d.gap) {
+			o.addProperty("gap", gap);
+		}
+		if (tabStyle != d.tabStyle) {
+			o.addProperty("tab_style", tabStyle.key);
+		}
+		if (tint != d.tint) {
+			o.addProperty("tint", tint.key);
+		}
+		if (tagBar != d.tagBar) {
+			o.addProperty("tag_bar", tagBar);
+		}
+		if (sendHint != d.sendHint) {
+			o.addProperty("send_hint", sendHint);
+		}
 		JsonObject c = new JsonObject();
-		colours.forEach((k, v) -> c.addProperty(k, Colours.hex(v)));
-		o.add("colours", c);
-		JsonObject rc = new JsonObject();
-		roomColours.forEach((k, v) -> rc.addProperty(k, Colours.hex(v)));
-		o.add("room_colours", rc);
-		JsonArray h = new JsonArray();
-		hiddenRooms.forEach(h::add);
-		o.add("hidden_rooms", h);
-		JsonArray sh = new JsonArray();
-		shownRooms.forEach(sh::add);
-		o.add("shown_rooms", sh);
-		o.addProperty("hiding", hiding.key);
-		o.addProperty("auto_hide_seconds", autoHideSeconds);
-		o.addProperty("mouse_over", mouseOver);
-		o.addProperty("corner_badges", cornerBadges);
-		o.addProperty("corner_opacity", cornerOpacity);
-		o.addProperty("hide_hotbar_in_chat", hideHotbarInChat);
+		colours.forEach((k, v) -> {
+			if (!v.equals(d.colours.get(k))) {
+				c.addProperty(k, Colours.hex(v));
+			}
+		});
+		if (c.size() > 0) {
+			o.add("colours", c);
+		}
+		if (!roomColours.isEmpty()) {
+			JsonObject rc = new JsonObject();
+			roomColours.forEach((k, v) -> rc.addProperty(k, Colours.hex(v)));
+			o.add("room_colours", rc);
+		}
+		if (!hiddenRooms.isEmpty()) {
+			JsonArray h = new JsonArray();
+			hiddenRooms.forEach(h::add);
+			o.add("hidden_rooms", h);
+		}
+		if (!shownRooms.isEmpty()) {
+			JsonArray sh = new JsonArray();
+			shownRooms.forEach(sh::add);
+			o.add("shown_rooms", sh);
+		}
+		if (hiding != d.hiding) {
+			o.addProperty("hiding", hiding.key);
+		}
+		if (autoHideSeconds != d.autoHideSeconds) {
+			o.addProperty("auto_hide_seconds", autoHideSeconds);
+		}
+		if (mouseOver != d.mouseOver) {
+			o.addProperty("mouse_over", mouseOver);
+		}
+		if (cornerBadges != d.cornerBadges) {
+			o.addProperty("corner_badges", cornerBadges);
+		}
+		if (cornerOpacity != d.cornerOpacity) {
+			o.addProperty("corner_opacity", cornerOpacity);
+		}
+		if (hideHotbarInChat != d.hideHotbarInChat) {
+			o.addProperty("hide_hotbar_in_chat", hideHotbarInChat);
+		}
 		return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(o) + "\n";
 	}
 
-	/** Reads the file, or writes the defaults when there's none. Problems go to the log, never to chat. */
+	/** Reads the file, or writes one with no settings in it ({}) when there's none. Problems go to the log, never to chat. */
 	public static Config load(Path file) {
 		List<String> problems = new ArrayList<>();
 		Config c = DEFAULTS;

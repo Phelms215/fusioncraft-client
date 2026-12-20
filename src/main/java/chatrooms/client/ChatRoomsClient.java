@@ -3,6 +3,7 @@ package chatrooms.client;
 import chatrooms.client.mixin.ChatComponentAccessor;
 import chatrooms.client.net.Net;
 import chatrooms.protocol.Protocol;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.collect.MapMaker;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -21,9 +22,11 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -42,8 +45,8 @@ import org.slf4j.LoggerFactory;
  * one it drops, so the pending tag is taken there and kept against that object in a weak identity map.</li>
  * <li>The display filter (ChatComponentMixin) asks {@link #visible}; the history keeps every line.</li>
  * <li>A strip of tabs above the chat input, drawn by {@link Strip} to the approved design: All first, then each room
- * that isn't hidden, and "+N" to list the hidden ones; unread badges; "to: &lt;room&gt;" where the server routes
- * typing; next and previous tab keys, unbound by default.</li>
+ * that isn't hidden, and "+N" to list the hidden ones; unread badges; typing goes to the open tab (All's to Network),
+ * and a tab nobody types into (Events) greys the chat box; next and previous tab keys, unbound by default.</li>
  * <li>config/chatrooms.json ({@link Config}): off, or no hello, leaves chat vanilla; history size; badges; the look.</li>
  * </ul>
  * Without a rooms message there's no strip and nothing changes.
@@ -52,6 +55,8 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	public static final String ID = "chatrooms";
 	public static final Logger LOGGER = LoggerFactory.getLogger(ID);
 	public static final RoomState STATE = new RoomState();
+	/** Who Private's typing goes to: the chip, /to and the recipient keys set it. */
+	public static final Recipients RECIPIENTS = new Recipients();
 	private static Config config = Config.DEFAULTS;
 	/** Each tagged line's rooms, by the line's Component object (weak keys compare by identity). Client thread only. */
 	private static final Map<Component, List<String>> TAGS = new MapMaker().weakKeys().makeMap();
@@ -99,17 +104,27 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof ChatScreen chat && STATE.rooms().isPresent()) {
 				tabStrip(chat, width, height);
-				ScreenMouseEvents.allowMouseScroll(chat).register((sc, mx, my, h, v) -> scrollStrip(chat, my, v));
+				ScreenMouseEvents.allowMouseScroll(chat).register((sc, mx, my, h, v) ->
+						!RecipientChip.scroll(chat.height, mx, my, v) && scrollStrip(chat, my, v));
+				ScreenMouseEvents.allowMouseClick(chat).register((sc, click) -> !RecipientChip.click(click.x(), click.y()));
 				ScreenEvents.remove(chat).register(sc -> {
 					moreOpen = false;
 					stripExpanded = false;
 					STRIP_WIDGETS.clear();
+					collapsed = null;
+					stripPointerX = -1;
+					RecipientChip.LIST.close();
 				});
 				ScreenKeyboardEvents.allowKeyPress(chat).register((s, key) -> Keys.chatKey(key));
+				ScreenKeyboardEvents.allowKeyPress(chat).register((s, key) -> submit(chat, key));
 				ScreenEvents.afterExtract(chat).register((s, graphics) -> {
-					sendHint(graphics, s.width, s.height);
 					mouseOver(s, graphics.mouseX(), graphics.mouseY());
+					collapsedHover(s, graphics.mouseX(), graphics.mouseY());
+					readOnlyBox(chat, graphics, s.width, s.height);
 				});
+				if (!STATE.canType()) {
+					lockInput(chat);
+				}
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -249,11 +264,63 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		lastActivity = ticks;
 		Minecraft mc = Minecraft.getInstance();
 		mc.gui.hud.getChat().rescaleChat();
-		STATE.rooms().flatMap(r -> r.rooms().stream().filter(room -> room.id().equals(id) && room.sendable()).findFirst())
-				.ifPresent(room -> Net.select(room.id()));
+		STATE.typingRoom(id).ifPresent(Net::select); // typing goes to the open tab; All's is Network
 		if (mc.gui.screen() instanceof ChatScreen chat) {
-			chat.resize(chat.width, chat.height); // rebuilds the strip; ChatScreen keeps what's typed
+			chat.resize(chat.width, chat.height); // rebuilds the strip, and locks the box on a tab nobody types into
 		}
+	}
+
+	/** The recipient changed (/to, the keys, the chip's list): an open chat's strip and chip are drawn again next tick. */
+	public static void recipientChanged() {
+		refreshBadges = true;
+	}
+
+	/**
+	 * Enter in the chat screen: only what the chat box submits is ours to shape. From a tab nobody types into, nothing is
+	 * sent (the key goes no further); in Private, a line becomes /msg to the picked recipient or /r, put in the box for
+	 * vanilla to send. Commands from anywhere else (a clicked chat link, a sign, another mod) never pass through here.
+	 */
+	private static boolean submit(ChatScreen chat, KeyEvent key) {
+		if (key.key() != InputConstants.KEY_RETURN && key.key() != InputConstants.KEY_NUMPADENTER) {
+			return true;
+		}
+		Optional<EditBox> box = chat.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst();
+		if (box.isEmpty()) {
+			return true;
+		}
+		Optional<String> out = Recipients.submitted(STATE.canType(), privateSend(), box.get().getValue(), RECIPIENTS);
+		if (out.isEmpty()) {
+			return false;
+		}
+		if (!out.get().equals(box.get().getValue())) {
+			box.get().setValue(out.get());
+		}
+		return true;
+	}
+
+	/**
+	 * The open tab can't be typed into (Events): the chat box is greyed with a hint, and Enter submits nothing (submit).
+	 * What's in the box stays, for the next tab.
+	 */
+	private static void lockInput(ChatScreen chat) {
+		chat.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst()
+				.ifPresent(box -> box.setEditable(false));
+	}
+
+	/**
+	 * Over a locked chat box: a dark fill and the hint, drawn here, since the chat box is always focused and an EditBox
+	 * shows its own hint only when it isn't.
+	 */
+	private static void readOnlyBox(ChatScreen chat, GuiGraphicsExtractor g, int width, int height) {
+		if (STATE.canType()) {
+			return;
+		}
+		// Opaque over text kept from another tab, so it doesn't show through the hint (it stays for that tab).
+		boolean kept = chat.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+				.anyMatch(b -> !b.getValue().isEmpty());
+		g.fill(2, height - 14, width - 2, height - 2, kept ? 0xff1e1e22 : 0xc81e1e22);
+		g.text(Minecraft.getInstance().font, label(STATE.active()) + " is read-only. Pick another tab to chat.", 4, height - 12,
+				0xff8a8a90, false);
 	}
 
 	/** A rooms message arrived: the display follows the new list, and an open chat gets its strip. */
@@ -261,6 +328,9 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		lastActivity = ticks;
 		Minecraft mc = Minecraft.getInstance();
 		mc.gui.hud.getChat().rescaleChat();
+		// After a join or a switch the server's send room may not be the open tab's: typing follows the tab.
+		String serverSend = STATE.rooms().map(Protocol.Rooms::sendRoom).orElse("");
+		STATE.typingRoom(STATE.active()).filter(t -> !t.equals(serverSend)).ifPresent(Net::select);
 		if (mc.gui.screen() instanceof ChatScreen chat) {
 			chat.resize(chat.width, chat.height);
 		}
@@ -367,10 +437,18 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	 * the hotbar's left end (centre - 93), since 26.4 draws the hotbar over the chat screen.
 	 */
 	private static int stripRoom(int width) {
-		Minecraft mc = Minecraft.getInstance();
-		int hint = sendRoom().filter(r -> config.sendHint()).map(r -> mc.font.width("to: ") + mc.font.width(label(r)) + 8).orElse(0);
-		int room = Math.max(40, width - hint - 2);
+		int room = Math.max(40, width - 2);
 		return config.hideHotbarInChat() ? room : Math.max(40, Math.min(room, width / 2 - 93));
+	}
+
+	/** Whether typing goes to a private room (FusionCraft's Private), where the proxy sends it as a reply (/r). */
+	private static boolean privateSend() {
+		return STATE.typingRoom(STATE.active()).map(ChatRoomsClient::isPrivate).orElse(false);
+	}
+
+	private static boolean isPrivate(String id) {
+		return STATE.rooms().flatMap(r -> r.rooms().stream().filter(room -> room.id().equals(id)).findFirst())
+				.map(room -> room.knownKind().equals("private")).orElse(false);
 	}
 
 	/**
@@ -390,6 +468,15 @@ public final class ChatRoomsClient implements ClientModInitializer {
 
 	private static void tabStrip(ChatScreen chat, int width, int height) {
 		STRIP_WIDGETS.clear(); // an init's widgets are new, and a refresh has just taken the old ones off
+		RecipientChip.LIST.begin();
+		try {
+			buildStrip(chat, width, height);
+		} finally {
+			RecipientChip.LIST.end(); // no chip this build (typing left Private): the list closes, and its place takes no clicks
+		}
+	}
+
+	private static void buildStrip(ChatScreen chat, int width, int height) {
 		Minecraft mc = Minecraft.getInstance();
 		List<String> ids = STATE.tabs();
 		List<Strip.Tab> tabs = ids.stream().map(ChatRoomsClient::tab).toList();
@@ -401,12 +488,23 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		// The wheel and arrows scroll anywhere the strip overflows; a newly picked tab pulls the view to itself.
 		boolean openChanged = !STATE.active().equals(scrolledFor);
 		int open = Math.max(0, ids.indexOf(STATE.active()));
+		// Too long to fit whole (the hotbar shown, say): every tab but one shrinks to its letter, the whole one being the
+		// tab under the pointer, else the open one. Arrows only if even the letters don't fit.
+		boolean collapse = !Strip.fitsWhole(widths, moreW, gear, config, room);
+		Strip.Hover pointed = collapse ? Strip.hover(tabs, open, moreW, gear, config, mc.font::width, stripPointerX,
+				collapsed != null && collapsed.tabs().equals(tabs) ? collapsed.hover() : null) : null;
+		int wholeIndex = pointed == null ? -1 : pointed.whole();
+		collapsed = collapse ? new Collapsed(tabs, open, moreW, gear, pointed) : null;
+		if (collapse) {
+			widths = Strip.collapsedWidths(tabs, wholeIndex, open, config, mc.font::width);
+		}
 		Strip.Fit fit = Strip.fit(widths, moreW, gear, config, room, stripOffset, openChanged ? open : -1);
 		stripOffset = fit.offset();
 		scrolledFor = STATE.active();
 		int y = Strip.top(height, config);
 		if (config.mouseOver() && !stripExpanded && !moreOpen) {
 			// Mouse-over, the mouse away: the slim strip, one widget that expands the strip when the mouse comes onto it.
+			collapsed = null;
 			Strip.Tab openT = tab(STATE.active());
 			List<Strip.Tab> others = ids.stream().filter(id -> !id.equals(STATE.active())).map(ChatRoomsClient::tab).toList();
 			int slimW = mc.font.width(openT.label()) + config.layout().padding + 4 + 13 * others.size();
@@ -424,8 +522,14 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			Strip.Placed p = fit.tabs().get(k);
 			Strip.Tab t = tabs.get(fit.shown().get(k));
 			boolean isOpen = t.id().equals(STATE.active());
-			addStrip(chat, new TabWidget(p, y, room, t.label(),
-					(g, hover) -> Strip.paintTab(g, p, y, t, isOpen, hover, config), () -> pick(t.id())));
+			boolean letter = collapse && fit.shown().get(k) != wholeIndex;
+			addStrip(chat, new TabWidget(p, y, room, t.label(), (g, hover) -> {
+				if (letter) {
+					Strip.paintLetter(g, p, y, t, isOpen, hover, config);
+				} else {
+					Strip.paintTab(g, p, y, t, isOpen, hover, config);
+				}
+			}, () -> pick(t.id())));
 		}
 		if (fit.left() != null) {
 			Strip.Placed l = fit.left();
@@ -446,6 +550,11 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			Strip.Placed p = fit.gear();
 			addStrip(chat, new TabWidget(p, y, width, "Settings",
 					(g, hover) -> Strip.paintGear(g, p, y, config), ChatRoomsClient::openSettings));
+		}
+		if (privateSend()) {
+			// Who Private's typing goes to: the chip in the chat box, and its online list when open.
+			int privateColour = STATE.typingRoom(STATE.active()).map(ChatRoomsClient::colour).orElse(Colours.PALETTE.get("private"));
+			RecipientChip.add(chat, width, height, privateColour, w -> addStrip(chat, w));
 		}
 		if (moreOpen && hidden > 0) {
 			moreList(chat, y);
@@ -468,6 +577,30 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	}
 
 	/** Mouse-over: the mouse leaving the strip's row (and "+N"'s list) puts the slim strip back. */
+	/** The collapsed strip as last built: what the pointer is checked against each frame. */
+	private record Collapsed(List<Strip.Tab> tabs, int open, int moreW, boolean gear, Strip.Hover hover) {
+	}
+
+	private static Collapsed collapsed;
+	/** The pointer's x on the strip's row, -1 off it. */
+	private static int stripPointerX = -1;
+
+	/** Each frame with chat open: when the pointer moves onto another collapsed tab, the strip is drawn again with it whole. */
+	private static void collapsedHover(net.minecraft.client.gui.screens.Screen s, int mouseX, int mouseY) {
+		Collapsed c = collapsed;
+		if (c == null) {
+			stripPointerX = -1;
+			return;
+		}
+		int y = Strip.top(s.height, config);
+		stripPointerX = mouseY >= y && mouseY < y + config.layout().height ? mouseX : -1;
+		Strip.Hover next = Strip.hover(c.tabs(), c.open(), c.moreW(), c.gear(), config, Minecraft.getInstance().font::width,
+				stripPointerX, c.hover());
+		if (next.whole() != c.hover().whole()) {
+			refreshBadges = true; // the in-place rebuild: the chat box isn't touched
+		}
+	}
+
 	private static void mouseOver(net.minecraft.client.gui.screens.Screen s, int mouseX, int mouseY) {
 		if (!config.mouseOver() || !stripExpanded || moreOpen) {
 			return;
@@ -569,18 +702,6 @@ public final class ChatRoomsClient implements ClientModInitializer {
 
 	private static Optional<String> sendRoom() {
 		return STATE.rooms().map(Protocol.Rooms::sendRoom).filter(s -> !s.isEmpty());
-	}
-
-	/** "to: Network": where the server sends what's typed, "to: " in grey and the room in its colour. */
-	private static void sendHint(GuiGraphicsExtractor g, int width, int height) {
-		Minecraft mc = Minecraft.getInstance();
-		sendRoom().filter(r -> config.sendHint()).ifPresent(r -> {
-			String name = label(r);
-			int x = width - mc.font.width("to: ") - mc.font.width(name) - 4;
-			int y = Strip.top(height, config) + (config.layout() == Config.Layout.STANDARD ? 3 : 1);
-			g.text(mc.font, "to: ", x, y, 0xffaaaaaa, true);
-			g.text(mc.font, name, x + mc.font.width("to: "), y, 0xff000000 | colour(r), true);
-		});
 	}
 
 	// ---------------------------------------------------------------- the self-test (-Dchatrooms.selftest=true)

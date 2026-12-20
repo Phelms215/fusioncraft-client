@@ -69,6 +69,24 @@ public final class RoomState {
 		return more().size();
 	}
 
+	/**
+	 * Where typing goes with this tab open, since only the open tab can be sent to: the room itself when it's sendable;
+	 * All's is the network room, the server's public chat; a tab nobody types into (Events) has none.
+	 */
+	public Optional<String> typingRoom(String tab) {
+		if (rooms == null) {
+			return Optional.empty();
+		}
+		return rooms.rooms().stream()
+				.filter(r -> r.sendable() && (tab.isEmpty() ? r.knownKind().equals("network") : r.id().equals(tab)))
+				.map(Protocol.Room::id).findFirst();
+	}
+
+	/** Whether the open tab can be typed into. Without rooms, chat is vanilla and always can. */
+	public boolean canType() {
+		return rooms == null || typingRoom(active).isPresent();
+	}
+
 	/** A tag arrived: it waits for the next line, replacing any tag still waiting. */
 	public void tag(List<String> ids) {
 		pending = List.copyOf(ids);

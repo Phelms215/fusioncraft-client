@@ -59,6 +59,9 @@ public final class Keys {
 				gate(chat);
 			}
 		});
+		if (ChatRoomsClient.config().speaks()) {
+			ToCommand.register(); // /to, only when the client speaks the protocol (not with the tabs off)
+		}
 	}
 
 	/**
@@ -153,7 +156,27 @@ public final class Keys {
 		return !ours;
 	}
 
+	/**
+	 * Ctrl+R and Ctrl+Q while typing goes to Private: the next (+1) or previous (-1) recent recipient; 0 for anything else.
+	 * Fixed keys, not KeyMappings, since a KeyMapping can't hold a modifier; the Controls section lists them as text.
+	 */
+	static int recipientStep(int key, boolean control, boolean typingToPrivate) {
+		if (!control || !typingToPrivate) {
+			return 0;
+		}
+		return key == InputConstants.KEY_R ? 1 : key == InputConstants.KEY_Q ? -1 : 0;
+	}
+
 	private static boolean act(KeyEvent key) {
+		int step = recipientStep(key.key(), key.hasControlDown(), ToCommand.typingToPrivate());
+		if (step != 0) {
+			// Checked first: a plain R bound to a tab key would match Ctrl+R too. With no one recent, nothing changes.
+			ChatRoomsClient.RECIPIENTS.next(step).ifPresent(name -> {
+				ChatRoomsClient.RECIPIENTS.pick(name);
+				ChatRoomsClient.recipientChanged();
+			});
+			return true;
+		}
 		if (nextTab.matches(key)) {
 			ChatRoomsClient.pick(ChatRoomsClient.STATE.next(1));
 		} else if (previousTab.matches(key)) {

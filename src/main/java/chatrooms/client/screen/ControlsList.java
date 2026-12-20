@@ -20,7 +20,7 @@ import net.minecraft.network.chat.MutableComponent;
  * then press a key or a mouse button; Escape clears it. A key another binding also uses is marked as vanilla marks it,
  * and names that binding in its tooltip. The same keys show in Options, Controls, Key Binds.
  */
-final class ControlsList extends ContainerObjectSelectionList<ControlsList.Row> {
+final class ControlsList extends ContainerObjectSelectionList<ControlsList.Entry> {
 	private final SettingsScreen screen;
 
 	ControlsList(SettingsScreen screen, Minecraft mc, int left, int top, int rowWidth, int height) {
@@ -30,6 +30,9 @@ final class ControlsList extends ContainerObjectSelectionList<ControlsList.Row> 
 		for (KeyMapping key : Keys.all()) {
 			addEntry(new Row(key));
 		}
+		// Fixed keys, not KeyMappings (a KeyMapping can't hold Ctrl): shown as text, nothing to rebind.
+		addEntry(new Fixed("chatrooms.settings.recipient_next", "Ctrl + R"));
+		addEntry(new Fixed("chatrooms.settings.recipient_previous", "Ctrl + Q"));
 	}
 
 	@Override
@@ -46,10 +49,46 @@ final class ControlsList extends ContainerObjectSelectionList<ControlsList.Row> 
 	}
 
 	void refresh() {
-		children().forEach(Row::refresh);
+		children().forEach(Entry::refresh);
 	}
 
-	final class Row extends ContainerObjectSelectionList.Entry<Row> {
+	abstract static class Entry extends ContainerObjectSelectionList.Entry<Entry> {
+		void refresh() {
+		}
+	}
+
+	/** A fixed key: its name, and the key as text on an inactive button, with the help as its tooltip. */
+	final class Fixed extends Entry {
+		private final Component name;
+		private final Button key;
+
+		Fixed(String nameKey, String keys) {
+			this.name = Component.translatable(nameKey);
+			key = Button.builder(Component.literal(keys), b -> {
+			}).size(80, 20).tooltip(Tooltip.create(Component.translatable("chatrooms.settings.recipient.help"))).build();
+			key.active = false;
+		}
+
+		@Override
+		public void extractContent(GuiGraphicsExtractor g, boolean hovered) {
+			int y = getContentY() - 2;
+			key.setPosition(getRowRight() - 50 - 4 - 80, y);
+			key.extractRenderState(g);
+			g.text(minecraft.font, name, getRowLeft(), y + 6, 0xffffffff);
+		}
+
+		@Override
+		public List<? extends GuiEventListener> children() {
+			return ImmutableList.of(key);
+		}
+
+		@Override
+		public List<? extends NarratableEntry> narratables() {
+			return ImmutableList.of(key);
+		}
+	}
+
+	final class Row extends Entry {
 		private final KeyMapping key;
 		private final Component name;
 		private final Button change;
@@ -73,6 +112,7 @@ final class ControlsList extends ContainerObjectSelectionList<ControlsList.Row> 
 		}
 
 		/** Reset's state, and whether another binding shares this key (vanilla's own test). */
+		@Override
 		void refresh() {
 			reset.active = !key.isDefault();
 			collision = false;

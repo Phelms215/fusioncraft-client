@@ -272,4 +272,49 @@ class StripTest {
 		assertEquals(0xd8d8d8, r.rgb(3 + 2, 2 + 0), "the glyph's top tooth");
 		assertEquals(0x000000, r.rgb(3 + 3, 2 + 3), "the hole in the middle shows the body");
 	}
+
+	@Test
+	void aTabCollapsesToItsLetter() {
+		assertEquals("T", Strip.letter(new Strip.Tab("world.survival", "This World", 0x4ade80, 3)).label());
+		assertEquals(3, Strip.letter(new Strip.Tab("network", "Network", 0x60a5fa, 3)).unread(), "the count stays");
+		assertEquals("?", Strip.letter(new Strip.Tab("x", "", 0, 0)).label());
+	}
+
+	/** The hotbar-shown strip: six tabs don't fit whole in 225, so all but one become letters, with no arrows. */
+	@Test
+	void theStripCollapsesInsteadOfScrolling() {
+		List<Strip.Tab> tabs = List.of(new Strip.Tab("", "All", 0xc9ced6, 0), new Strip.Tab("events", "Events", 0xf5c542, 0),
+				new Strip.Tab("world.s", "This World", 0x4ade80, 0), new Strip.Tab("network", "Network", 0x60a5fa, 2),
+				new Strip.Tab("private", "Private", 0xc084fc, 0), new Strip.Tab("group.stonemasons", "Stonemasons", 0xf472b6, 3));
+		List<Integer> whole = tabs.stream().map(t -> Strip.tabWidth(t, t.id().isEmpty(), STANDARD, StripTest::width)).toList();
+		assertFalse(Strip.fitsWhole(whole, 0, true, STANDARD, 225));
+		assertTrue(Strip.fitsWhole(whole, 0, true, STANDARD, 640), "with the hotbar hidden they fit, and nothing changes");
+		List<Integer> c = Strip.collapsedWidths(tabs, 0, 0, STANDARD, StripTest::width);
+		assertEquals(whole.get(0), c.get(0), "the whole tab keeps its width");
+		assertEquals(6 + 6, c.get(1), "a letter: 6 px for the letter and 3 a side");
+		assertEquals(6 + 6 + width("2") + 4 + 3, c.get(3), "a letter with its badge, as a whole tab has it");
+		assertTrue(Strip.fitsWhole(c, 0, true, STANDARD, 225), "the letters fit, so no arrows");
+	}
+
+	@Test
+	void theTabUnderThePointerIsWholeAndStaysSo() {
+		List<Strip.Tab> tabs = List.of(new Strip.Tab("", "All", 0xc9ced6, 0), new Strip.Tab("events", "Events", 0xf5c542, 0),
+				new Strip.Tab("world.s", "This World", 0x4ade80, 0), new Strip.Tab("network", "Network", 0x60a5fa, 0));
+		int open = 2;
+		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, -1, null).whole(), "off the strip: the open tab");
+		// As drawn with This World whole, Network's letter is right of it. Point at it: Network becomes whole.
+		Strip.Placed letterN = Strip.place(Strip.collapsedWidths(tabs, open, open, STANDARD, StripTest::width), 0, true, STANDARD).get(3);
+		int x = letterN.x() + letterN.w() - 2;
+		Strip.Hover h = Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, x, null);
+		assertEquals(3, h.whole());
+		// Whole, Network moves left (This World shrank) and no longer reaches x; it stays whole while the pointer stays.
+		Strip.Placed wholeN = Strip.place(Strip.collapsedWidths(tabs, 3, open, STANDARD, StripTest::width), 0, true, STANDARD).get(3);
+		assertTrue(x >= wholeN.x() + wholeN.w(), "the move this guards against");
+		assertEquals(3, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, x, h).whole(), "no flip back");
+		assertEquals(3, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, wholeN.x() + 1, h).whole());
+		// Leaving the zone: what's under the pointer as now drawn (Network whole) is This World's letter.
+		Strip.Placed letterW = Strip.place(Strip.collapsedWidths(tabs, 3, open, STANDARD, StripTest::width), 0, true, STANDARD).get(2);
+		assertEquals(2, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, letterW.x() + 1, h).whole());
+		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, -1, h).whole(), "off the row again");
+	}
 }

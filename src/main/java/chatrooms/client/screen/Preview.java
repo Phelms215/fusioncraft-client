@@ -121,13 +121,8 @@ final class Preview {
 				return font.width(s);
 			}
 		};
-		// The send-to label sits at the right, and the strip ends before it, as the real one does (fitted, with "+N"
-		// and the gear pinned, and arrows if it overflows).
-		Shown target = c.sendHint() ? tabs.stream().filter(s -> !s.tab().id().isEmpty() && sendable(s.tab().id())).findFirst()
-				.orElse(null) : null;
-		String name = target == null ? "" : target.tab().label();
-		int hintW = target == null ? 0 : font.width("to: ") + font.width(name) + 8;
-		int limit = (x1 - x0) - hintW;
+		// The strip fitted as the real one is: "+N" and the gear pinned, and arrows if it overflows.
+		int limit = x1 - x0;
 		int open = 0;
 		List<Integer> widths = new ArrayList<>();
 		for (int i = 0; i < tabs.size(); i++) {
@@ -164,20 +159,5 @@ final class Preview {
 				Strip.paintGear(canvas, fit.gear(), y, c);
 			}
 		}
-		if (target != null) {
-			int w = font.width("to: ") + font.width(name);
-			int ty = y + (c.layout() == Config.Layout.STANDARD ? 3 : 1);
-			g.text(font, "to: ", x1 - 4 - w, ty, 0xffaaaaaa);
-			g.text(font, name, x1 - 4 - w + font.width("to: "), ty, 0xff000000 | target.tab().colour());
-		}
-	}
-
-	/** The room the server sends typing to (its send room), or the sample's Network. */
-	private static boolean sendable(String id) {
-		var rooms = ChatRoomsClient.STATE.rooms();
-		if (rooms.isPresent() && !rooms.get().rooms().isEmpty()) {
-			return id.equals(rooms.get().sendRoom());
-		}
-		return id.equals(SAMPLE_OPEN);
 	}
 }
