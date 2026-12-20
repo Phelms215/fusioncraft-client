@@ -3,6 +3,7 @@ package chatrooms.client;
 import chatrooms.protocol.Protocol;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The client's view of the rooms (docs/PROTOCOL.md sections 2 to 4), on the client thread. Plain Java, no Minecraft
@@ -12,12 +13,13 @@ public final class RoomState {
 	private Protocol.Rooms rooms;
 	private String active = "";
 	private List<String> pending;
-	/** Whether the strip shows the rooms hidden by default too (the player expanded it). */
-	private boolean expanded;
+	/** Rooms the player keeps behind "more" (the settings), and server-hidden rooms the player brought onto the strip. */
+	private Set<String> playerHidden = Set.of();
+	private Set<String> playerShown = Set.of();
 
 	/**
 	 * A rooms message: replaces the list; if the active tab is gone, the first room of the same kind that's on the strip,
-	 * else All. A collapsed strip never picks a hidden room, which would filter chat with no tab marked.
+	 * else All. The fallback never picks a hidden room, which would filter chat by a tab the player didn't choose.
 	 */
 	public void rooms(Protocol.Rooms next) {
 		String kind = rooms == null ? null : rooms.rooms().stream().filter(r -> r.id().equals(active)).map(Protocol.Room::knownKind)
@@ -30,43 +32,41 @@ public final class RoomState {
 		}
 	}
 
+	/** Hidden: the server's "hidden by default" unless the player brought it out, or the player's own choice. */
+	private boolean hidden(Protocol.Room r) {
+		return r.hiddenByDefault() && !playerShown.contains(r.id()) || playerHidden.contains(r.id());
+	}
+
+	/** On the strip: not hidden, or hidden but open (picked from "more"), so the open tab is always marked. */
 	private boolean onStrip(Protocol.Room r) {
-		return expanded || !r.hiddenByDefault();
+		return !hidden(r) || r.id().equals(active);
+	}
+
+	/** The player's choices from the settings: rooms kept behind "more", and server-hidden rooms shown anyway. */
+	public void visibility(Set<String> hidden, Set<String> shown) {
+		playerHidden = Set.copyOf(hidden);
+		playerShown = Set.copyOf(shown);
 	}
 
 	public Optional<Protocol.Rooms> rooms() {
 		return Optional.ofNullable(rooms);
 	}
 
-	/** A new connection (or none): no list, no tag, All, the strip collapsed. */
+	/** A new connection (or none): no list, no tag, All. */
 	public void reset() {
 		rooms = null;
 		active = "";
 		pending = null;
-		expanded = false;
 		unread.clear();
 	}
 
-	/** How many listed rooms are hidden by default: the strip's expand button shows when there are any. */
+	/** The rooms behind "more", in list order: hidden ones that aren't open. The strip's "+N" counts them. */
+	public List<Protocol.Room> more() {
+		return rooms == null ? List.of() : rooms.rooms().stream().filter(r -> !onStrip(r)).toList();
+	}
+
 	public int hidden() {
-		return rooms == null ? 0 : (int) rooms.rooms().stream().filter(Protocol.Room::hiddenByDefault).count();
-	}
-
-	public boolean expanded() {
-		return expanded;
-	}
-
-	/**
-	 * Expands the strip to show the rooms hidden by default ("starts collapsed": the player can open them), or collapses
-	 * it again; collapsing on a hidden room goes to All. True if the active tab changed.
-	 */
-	public boolean expand(boolean on) {
-		expanded = on;
-		if (!active.isEmpty() && !tabs().contains(active)) {
-			active = "";
-			return true;
-		}
-		return false;
+		return more().size();
 	}
 
 	/** A tag arrived: it waits for the next line, replacing any tag still waiting. */
@@ -85,9 +85,9 @@ public final class RoomState {
 		return active;
 	}
 
-	/** Picks a tab: "" (All) or a room on the strip (a hidden one only while expanded). */
+	/** Picks a tab: "" (All) or any listed room. A hidden one picked from "more" shows on the strip while it's open. */
 	public boolean select(String id) {
-		if (tabs().contains(id)) {
+		if (id.isEmpty() || rooms != null && rooms.rooms().stream().anyMatch(r -> r.id().equals(id))) {
 			active = id;
 			unread.remove(id);
 			return true;
@@ -99,7 +99,7 @@ public final class RoomState {
 
 	private final java.util.Map<String, Integer> unread = new java.util.HashMap<>();
 
-	/** The strip's tabs in order: All (""), then each listed room that isn't hidden by default, or every room if expanded. */
+	/** The strip's tabs in order: All (""), then each listed room that isn't hidden, and the open one if it is. */
 	public List<String> tabs() {
 		List<String> out = new java.util.ArrayList<>();
 		out.add("");

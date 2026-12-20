@@ -5,7 +5,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ChatComponentAccessor",
-		"ChatComponentMixin"
+		"ChatComponentMixin",
+		"ChatLineTintMixin",
+		"ChatScreenTintMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

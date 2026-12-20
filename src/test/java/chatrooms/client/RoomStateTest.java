@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import chatrooms.protocol.Protocol;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** docs/PROTOCOL.md sections 2 to 4, on the client's state. */
@@ -60,29 +61,38 @@ class RoomStateTest {
 		assertEquals("99+", RoomState.badge(100));
 	}
 
-	/** A hidden-by-default room starts collapsed, and the player can expand the strip to it. */
+	/** A hidden room waits behind "more"; picked from there it shows on the strip while open, then goes back. */
 	@Test
-	void hiddenRoomsExpandAndCollapse() {
+	void hiddenRoomsWaitBehindMore() {
 		RoomState s = new RoomState();
 		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("network", "Network", "network", 3),
 				new Protocol.Room("staff", "Staff", "group", 2 | 4), new Protocol.Room("trade", "Trade", "group", 4)), "network"));
 		assertEquals(2, s.hidden());
-		assertFalse(s.select("staff"), "not on a collapsed strip");
-		assertFalse(s.expand(true), "expanding changes no tab");
-		assertEquals(List.of("", "network", "staff", "trade"), s.tabs());
-		assertTrue(s.select("staff"));
-		assertEquals("trade", s.next(1), "next goes through the expanded rooms too");
-		assertTrue(s.expand(false), "collapsing on a hidden room goes to All");
-		assertEquals("", s.active());
+		assertEquals(List.of("staff", "trade"), s.more().stream().map(Protocol.Room::id).toList());
 		assertEquals(List.of("", "network"), s.tabs());
-		s.expand(true);
-		s.select("trade");
+		assertTrue(s.select("staff"), "picked from more");
+		assertEquals(List.of("", "network", "staff"), s.tabs(), "the open hidden room is on the strip");
+		assertEquals(1, s.hidden(), "and no longer behind more");
+		assertEquals("", s.next(1), "next goes round the strip");
+		assertTrue(s.select("network"));
+		assertEquals(List.of("", "network"), s.tabs(), "picking another tab puts it back behind more");
+		assertFalse(s.select("weather"), "an unlisted room can't be picked");
 		s.reset();
-		assertFalse(s.expanded(), "a new connection starts collapsed");
 		assertEquals(0, s.hidden());
 	}
 
-	/** The same-kind fallback never picks a room the collapsed strip doesn't show. */
+	/** The player's settings: their own hidden rooms go behind more; a server-hidden one they chose to show comes out. */
+	@Test
+	void thePlayersChoicesComeFirst() {
+		RoomState s = new RoomState();
+		s.visibility(Set.of("network"), Set.of("trade"));
+		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("network", "Network", "network", 3),
+				new Protocol.Room("trade", "Trade", "group", 4)), "network"));
+		assertEquals(List.of("", "trade"), s.tabs());
+		assertEquals(List.of("network"), s.more().stream().map(Protocol.Room::id).toList());
+	}
+
+	/** The same-kind fallback never picks a hidden room. */
 	@Test
 	void theFallbackStaysOnTheStrip() {
 		RoomState s = new RoomState();
@@ -94,10 +104,10 @@ class RoomStateTest {
 		assertEquals("g.two", s.active(), "the first same-kind room on the strip, not the hidden one before it");
 		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("g.hidden", "Hidden", "group", 4)), ""));
 		assertEquals("", s.active(), "only a hidden one of the kind: All");
-		s.expand(true);
 		s.select("g.hidden");
-		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("g.hidden2", "Hidden 2", "group", 4)), ""));
-		assertEquals("g.hidden2", s.active(), "expanded, a hidden room is on the strip");
+		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("g.hidden", "Hidden", "group", 4),
+				new Protocol.Room("g.other", "Other", "group", 2)), ""));
+		assertEquals("g.hidden", s.active(), "a hidden room the player opened stays open while it's listed");
 	}
 
 	@Test

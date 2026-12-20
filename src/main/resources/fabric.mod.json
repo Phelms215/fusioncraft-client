@@ -14,7 +14,11 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"chatrooms.client.ChatRoomsClient"
+			"chatrooms.client.ChatRoomsClient",
+			"chatrooms.client.screen.SettingsEntry"
+		],
+		"modmenu": [
+			"chatrooms.client.screen.ModMenuEntry"
 		]
 	},
 	"depends": {

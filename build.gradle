@@ -22,6 +22,15 @@ tasks.withType(JavaCompile).configureEach {
 
 repositories {
 	mavenCentral()
+	// Mod Menu, compile-only (the settings screen's entry in it); nothing else is taken from this repository.
+	exclusiveContent {
+		forRepository {
+			maven { url = 'https://maven.terraformersmc.com/releases' }
+		}
+		filter {
+			includeGroup 'com.terraformersmc'
+		}
+	}
 }
 
 loom {
@@ -36,6 +45,10 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// A soft dependency: compiled against, never shipped or required. The same jar as the modpack's Mod Menu (22.0.0-rc.3).
+	compileOnly("com.terraformersmc:modmenu:22.0.0-rc.3") {
+		transitive = false
+	}
 
 	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'
