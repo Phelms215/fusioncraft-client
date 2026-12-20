@@ -272,14 +272,6 @@ public final class SettingsScreen extends Screen {
 		return width / 2 - 155;
 	}
 
-	private int right() {
-		return width / 2 + 5;
-	}
-
-	private static int row(int i) {
-		return CONTENT_TOP + i * ROW;
-	}
-
 	/** Tabs: the "Show" and "Color" heads are drawn at y 116, the rows from 128 (the mockup's numbers). */
 	private List<AbstractWidget> tabsSection() {
 		int top = 126;
@@ -293,43 +285,48 @@ public final class SettingsScreen extends Screen {
 		return List.of(controlsList);
 	}
 
+	/**
+	 * Look and Hiding: their buttons in rows that scroll when the window is too short (OptionRows), from y 120 to above
+	 * the footer. The widgets are placed by the list; the 0, 0 they're made at doesn't matter.
+	 */
+	private OptionRows optionRows() {
+		int top = CONTENT_TOP - 2;
+		return new OptionRows(minecraft, left(), top, height - 36 - top);
+	}
+
 	private List<AbstractWidget> lookSection() {
-		int l = left();
-		int r = right();
-		return List.of(
-				cycle(l, row(0), "tab_style", Config.TabStyle.values(), config.tabStyle(), v -> v.key,
+		return List.of(optionRows()
+				.row(cycle(0, 0, "tab_style", Config.TabStyle.values(), config.tabStyle(), v -> v.key,
 						v -> set(config.toBuilder().tabStyle(v).build())),
-				cycle(r, row(0), "tint", Config.Tint.values(), config.tint(), v -> v.key,
-						v -> set(config.toBuilder().tint(v).build())),
-				cycle(l, row(1), "layout", Config.Layout.values(), config.layout(), v -> v.key,
+						cycle(0, 0, "tint", Config.Tint.values(), config.tint(), v -> v.key,
+								v -> set(config.toBuilder().tint(v).build())))
+				.row(cycle(0, 0, "layout", Config.Layout.values(), config.layout(), v -> v.key,
 						v -> set(config.toBuilder().layout(v).build())),
-				cycle(r, row(1), "gap", new Integer[] {2, 0}, config.gap(), v -> v == 0 ? "joined" : "apart",
-						v -> set(config.toBuilder().gap(v).build())),
-				onOff(l, row(2), "tag_bar", config.tagBar(), v -> set(config.toBuilder().tagBar(v).build())),
-				cycle(r, row(2), "unread", Config.Unread.values(), config.unread(), v -> v.key,
-						v -> set(config.toBuilder().unread(v).build())),
-				Button.builder(Component.translatable("chatrooms.settings.tab_colors"), b -> showSection(0))
+						cycle(0, 0, "gap", new Integer[] {2, 0}, config.gap(), v -> v == 0 ? "joined" : "apart",
+								v -> set(config.toBuilder().gap(v).build())))
+				.row(onOff(0, 0, "tag_bar", config.tagBar(), v -> set(config.toBuilder().tagBar(v).build())),
+						cycle(0, 0, "unread", Config.Unread.values(), config.unread(), v -> v.key,
+								v -> set(config.toBuilder().unread(v).build())))
+				.row(Button.builder(Component.translatable("chatrooms.settings.tab_colors"), b -> showSection(0))
 						.tooltip(Tooltip.create(Component.translatable("chatrooms.settings.tab_colors.help")))
-						.bounds(l, row(3), COLUMN, 20).build());
+						.bounds(0, 0, COLUMN, 20).build()));
 	}
 
 	private List<AbstractWidget> hidingSection() {
-		int l = left();
-		int r = right();
-		return List.of(
-				cycle(l, row(0), 310, "hiding", Config.Hiding.values(), config.hiding(), v -> v.key,
-						v -> set(config.toBuilder().hiding(v).build())),
-				new Slider(l, row(1), "auto_hide_seconds", Config.MIN_AUTO_HIDE, Config.MAX_AUTO_HIDE, 1,
+		return List.of(optionRows()
+				.row(cycle(0, 0, 310, "hiding", Config.Hiding.values(), config.hiding(), v -> v.key,
+						v -> set(config.toBuilder().hiding(v).build())))
+				.row(new Slider(0, 0, "auto_hide_seconds", Config.MIN_AUTO_HIDE, Config.MAX_AUTO_HIDE, 1,
 						config.autoHideSeconds(), v -> preview(config.toBuilder().autoHideSeconds(v).build()), this::commit),
-				onOff(r, row(1), "mouse_over", config.mouseOver(), v -> set(config.toBuilder().mouseOver(v).build())),
-				onOff(l, row(2), "corner_badges", config.cornerBadges(),
+						onOff(0, 0, "mouse_over", config.mouseOver(), v -> set(config.toBuilder().mouseOver(v).build())))
+				.row(onOff(0, 0, "corner_badges", config.cornerBadges(),
 						v -> set(config.toBuilder().cornerBadges(v).build())),
-				new Slider(r, row(2), "corner_opacity", Config.MIN_CORNER_OPACITY, Config.MAX_CORNER_OPACITY, 5,
-						config.cornerOpacity(), v -> preview(config.toBuilder().cornerOpacity(v).build()), this::commit),
-				onOff(l, row(3), "enabled", config.enabled(), v -> set(config.toBuilder().enabled(v).build())),
-				historySlider(r, row(3)),
-				cycle(l, row(4), "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
-						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build())));
+						new Slider(0, 0, "corner_opacity", Config.MIN_CORNER_OPACITY, Config.MAX_CORNER_OPACITY, 5,
+								config.cornerOpacity(), v -> preview(config.toBuilder().cornerOpacity(v).build()), this::commit))
+				.row(onOff(0, 0, "enabled", config.enabled(), v -> set(config.toBuilder().enabled(v).build())),
+						historySlider(0, 0))
+				.row(cycle(0, 0, "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
+						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build()))));
 	}
 
 	/**
