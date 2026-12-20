@@ -70,6 +70,21 @@ public final class RoomState {
 	}
 
 	/**
+	 * For a "+N" that opens a room instead of a list (the 1.21.1 build): the hidden room after the open tab, in the
+	 * server's order, or the first, so clicking it again reaches each in turn. Empty when no room is hidden.
+	 */
+	public Optional<String> nextHidden() {
+		if (rooms == null) {
+			return Optional.empty();
+		}
+		List<String> ids = rooms.rooms().stream().filter(this::hidden).map(Protocol.Room::id).toList();
+		if (ids.isEmpty()) {
+			return Optional.empty();
+		}
+		return Optional.of(ids.get((ids.indexOf(active) + 1) % ids.size())); // not open: -1 + 1, the first
+	}
+
+	/**
 	 * Where typing goes with this tab open, since only the open tab can be sent to: the room itself when it's sendable;
 	 * All's is the network room, the server's public chat; a tab nobody types into (Events) has none.
 	 */

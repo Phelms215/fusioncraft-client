@@ -11,6 +11,7 @@ import chatrooms.protocol.Protocol.Rooms;
 import chatrooms.protocol.Protocol.Tag;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -127,5 +128,25 @@ class ProtocolTest {
 		assertEquals("network", THREE.get(2).knownKind());
 		assertEquals("party", new Room("party", "Party", "party", 3).knownKind(), "party is a kind (PROTOCOL.md section 2)");
 		assertTrue(THREE.get(2).sendable() && THREE.get(2).countsUnread() && !THREE.get(2).hiddenByDefault());
+	}
+
+	/** filter's flag byte, with the server's vectors (docs/PROTOCOL.md section 2). */
+	@Test
+	void filterReadsItsFlagByte() {
+		assertEquals(Optional.of(new Protocol.Filter(true, false)), Protocol.decodeFilter(new byte[] {0x00}), "on, can't change");
+		assertEquals(Optional.of(new Protocol.Filter(true, true)), Protocol.decodeFilter(new byte[] {0x02}), "on, may turn off");
+		assertEquals(Optional.of(new Protocol.Filter(false, true)), Protocol.decodeFilter(new byte[] {0x03}), "off, may change");
+		// A stored off on an account that can't change it: the server treats it as on, and so does the client.
+		assertEquals(Optional.of(new Protocol.Filter(true, false)), Protocol.decodeFilter(new byte[] {0x01}));
+	}
+
+	@Test
+	void filterIgnoresUnknownBitsAndExtraBytesButNotTooMany() {
+		assertEquals(Optional.of(new Protocol.Filter(false, true)), Protocol.decodeFilter(new byte[] {(byte) 0xFF, 9, 9}));
+		byte[] sixteen = new byte[Protocol.FILTER_LIMIT];
+		sixteen[0] = 0x02;
+		assertEquals(Optional.of(new Protocol.Filter(true, true)), Protocol.decodeFilter(sixteen), "at its limit");
+		assertEquals(Optional.empty(), Protocol.decodeFilter(new byte[0]), "empty");
+		assertEquals(Optional.empty(), Protocol.decodeFilter(new byte[Protocol.FILTER_LIMIT + 1]), "over its limit");
 	}
 }

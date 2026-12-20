@@ -57,6 +57,11 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	public static final RoomState STATE = new RoomState();
 	/** Who Private's typing goes to: the chip, /to and the recipient keys set it. */
 	public static final Recipients RECIPIENTS = new Recipients();
+	/**
+	 * The server's chat filter for this player, from its last filter message (docs/PROTOCOL.md section 2); empty on a
+	 * server that hasn't sent one, which then has none to change. Client thread only, like STATE.
+	 */
+	public static java.util.Optional<chatrooms.protocol.Protocol.Filter> filter = java.util.Optional.empty();
 	private static Config config = Config.DEFAULTS;
 	/** Each tagged line's rooms, by the line's Component object (weak keys compare by identity). Client thread only. */
 	private static final Map<Component, List<String>> TAGS = new MapMaker().weakKeys().makeMap();
@@ -520,6 +525,9 @@ public final class ChatRoomsClient implements ClientModInitializer {
 							expandStrip();
 						}
 					}, ChatRoomsClient::expandStrip));
+			// Private's chip and its list stay while the strip is slim: the pointer leaves the strip to reach them
+			// (with Expand on hover on).
+			privateChip(chat, width, height);
 			return;
 		}
 		for (int k = 0; k < fit.shown().size(); k++) {
@@ -555,13 +563,20 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			addStrip(chat, new TabWidget(p, y, width, "Settings",
 					(g, hover) -> Strip.paintGear(g, p, y, config), ChatRoomsClient::openSettings));
 		}
-		if (privateSend()) {
-			// Who Private's typing goes to: the chip in the chat box, and its online list when open.
-			int privateColour = STATE.typingRoom(STATE.active()).map(ChatRoomsClient::colour).orElse(Colours.PALETTE.get("private"));
-			RecipientChip.add(chat, width, height, privateColour, w -> addStrip(chat, w));
-		}
+		privateChip(chat, width, height);
 		if (moreOpen && hidden > 0) {
 			moreList(chat, y);
+		}
+	}
+
+	/**
+	 * Who Private's typing goes to: the chip in the chat box, and its online list when open. In every strip build while
+	 * typing goes to Private, slim or whole: a build without it closes the list (RecipientList.end).
+	 */
+	private static void privateChip(ChatScreen chat, int width, int height) {
+		if (privateSend()) {
+			int privateColour = STATE.typingRoom(STATE.active()).map(ChatRoomsClient::colour).orElse(Colours.PALETTE.get("private"));
+			RecipientChip.add(chat, width, height, privateColour, w -> addStrip(chat, w));
 		}
 	}
 

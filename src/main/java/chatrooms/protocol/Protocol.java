@@ -25,11 +25,14 @@ public final class Protocol {
 	public static final String ROOMS = "chatrooms:rooms";
 	public static final String SELECT = "chatrooms:select";
 	public static final String TAG = "chatrooms:tag";
+	/** The server's chat filter for this player (section 2): server to client only, no version bump. */
+	public static final String FILTER = "chatrooms:filter";
 
 	public static final int HELLO_LIMIT = 32;
 	public static final int ROOMS_LIMIT = 4096;
 	public static final int SELECT_LIMIT = 64;
 	public static final int TAG_LIMIT = 256;
+	public static final int FILTER_LIMIT = 16;
 	public static final int MAX_ROOMS = 16;
 	public static final int MAX_TAG_ROOMS = 4;
 	public static final int MAX_ID_BYTES = 48;
@@ -46,6 +49,27 @@ public final class Protocol {
 	private static final Set<String> KINDS = Set.of("events", "world", "near", "network", "private", "party", "group");
 
 	public record Hello(int min, int max) {
+	}
+
+	/** filter's flag byte: the filter is off for this player; they may turn it off (false for a child account). */
+	public static final int FILTER_OFF = 1;
+	public static final int FILTER_MAY_CHANGE = 2;
+
+	/**
+	 * The chat filter as the server has it for this player. A stored "off" on an account that can't change it counts as
+	 * on, as the server treats it, so {@code on} is what the player actually gets.
+	 */
+	public record Filter(boolean on, boolean mayChange) {
+	}
+
+	/** filter's body: one flag byte; unknown bits and any bytes after it are ignored; empty or over 16 bytes, ignored whole. */
+	public static Optional<Filter> decodeFilter(byte[] body) {
+		if (body.length < 1 || body.length > FILTER_LIMIT) {
+			return Optional.empty();
+		}
+		int flags = body[0] & 0xff;
+		boolean mayChange = (flags & FILTER_MAY_CHANGE) != 0;
+		return Optional.of(new Filter(!((flags & FILTER_OFF) != 0 && mayChange), mayChange));
 	}
 
 	/** The hello this client sends: it speaks version 1 only. */

@@ -3,8 +3,10 @@ package chatrooms.client.screen;
 import chatrooms.client.ChatRoomsClient;
 import chatrooms.client.Config;
 import chatrooms.client.Keys;
+import chatrooms.protocol.Protocol;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.fabricmc.loader.api.FabricLoader;
@@ -326,7 +328,47 @@ public final class SettingsScreen extends Screen {
 				.row(onOff(0, 0, "enabled", config.enabled(), v -> set(config.toBuilder().enabled(v).build())),
 						historySlider(0, 0))
 				.row(cycle(0, 0, "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
-						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build()))));
+						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build())),
+						filterButton(0, 0)));
+	}
+
+	/** The Chat filter button on screen, and the server's state it last showed. */
+	private CycleButton<Boolean> filter;
+	private Optional<Protocol.Filter> filterShown = Optional.empty();
+
+	/**
+	 * The server's own chat filter: it shows what the server last said, and changing it runs the server's
+	 * "/chat filter on|off" for the player, never a filter of the client's own. The server answers with its new state.
+	 * Greyed, saying why, for an account that can't change it (a child account) and on a server that doesn't offer it.
+	 */
+	private CycleButton<Boolean> filterButton(int x, int y) {
+		filter = onOff(x, y, "chat_filter", true, on -> {
+			if (ChatRoomsClient.filter.map(Protocol.Filter::mayChange).orElse(false) && minecraft.getConnection() != null) {
+				minecraft.getConnection().sendCommand("chat filter " + (on ? "on" : "off"));
+			}
+		});
+		filterShown = ChatRoomsClient.filter;
+		showFilter(filter, filterShown);
+		return filter;
+	}
+
+	static void showFilter(CycleButton<Boolean> b, Optional<Protocol.Filter> f) {
+		b.setValue(f.map(Protocol.Filter::on).orElse(true)); // resets the tooltip to the help line, so it comes first
+		b.active = f.map(Protocol.Filter::mayChange).orElse(false);
+		if (!b.active) {
+			b.setTooltip(Tooltip.create(Component.translatable(f.isEmpty() ? "chatrooms.settings.chat_filter.unavailable"
+					: "chatrooms.settings.chat_filter.locked")));
+		}
+	}
+
+	/** The server's answer to a change, or a filter message while the screen is open, shows at once. */
+	@Override
+	public void tick() {
+		super.tick();
+		if (filter != null && !ChatRoomsClient.filter.equals(filterShown)) {
+			filterShown = ChatRoomsClient.filter;
+			showFilter(filter, filterShown);
+		}
 	}
 
 	/**

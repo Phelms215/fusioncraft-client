@@ -80,8 +80,14 @@ class RoomStateTest {
 		assertTrue(s.select("network"));
 		assertEquals(List.of("", "network"), s.tabs(), "picking another tab puts it back behind more");
 		assertFalse(s.select("weather"), "an unlisted room can't be picked");
+		assertEquals(Optional.of("staff"), s.nextHidden(), "from a tab that isn't hidden: the first hidden room");
+		assertTrue(s.select("staff"));
+		assertEquals(Optional.of("trade"), s.nextHidden(), "then the next one");
+		assertTrue(s.select("trade"));
+		assertEquals(Optional.of("staff"), s.nextHidden(), "and round again");
 		s.reset();
 		assertEquals(0, s.hidden());
+		assertEquals(Optional.empty(), s.nextHidden(), "no rooms, nothing to open");
 	}
 
 	/** Only the open tab can be sent to: a sendable room is its own; All's is Network; Events has none. */

@@ -57,6 +57,14 @@ The mod saves nothing else: no chat text, no room lists.
 
 `./gradlew build` (JDK 25; Gradle fetches it if needed). The jar is in `build/libs/`.
 
+The Minecraft 1.21.1 build (for the Cobblemon world) is its own Gradle build in `mc-1.21.1/`:
+`./gradlew -p mc-1.21.1 build` from here, and its jar is in `mc-1.21.1/build/libs/`. It shares the root's
+Minecraft-free code and tests (the protocol, room state and config, copied in at build time), and has its own
+entrypoint, mixins and network glue on 1.21.1's names and Fabric API 0.116.
+
+`tools/vectors.py` makes the protocol's test vectors with a reference encoder; CI checks they match the spec.
+`docs/SPIKE-6562.md` records how 26.4 and Fabric API behave where the mod depends on them.
+
 ## Licence and contributing
 
 The source is available under the [PolyForm Noncommercial License 1.0.0](LICENSE): anyone may read it, build it and

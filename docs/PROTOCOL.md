@@ -32,6 +32,7 @@ This protocol lets a server sort its chat into rooms, and lets a client show the
 | `chatrooms:rooms` | server to client | VarInt version; VarInt n (0-16); n × (String id, String label, String kind, Byte flags); String send room | 4096 bytes |
 | `chatrooms:select` | client to server | String room id | 64 bytes |
 | `chatrooms:tag` | server to client | VarInt n (1-4); n × String room id | 256 bytes |
+| `chatrooms:filter` | server to client | Byte flags (any bytes after it are ignored) | 16 bytes |
 
 ### Fields
 
@@ -51,6 +52,23 @@ A value outside its field's rules makes the whole payload invalid (section 1).
   string: typing isn't routed by rooms.
 - **Version**: in hello, the lowest and highest the client speaks (each 1 to 255, min not over max). In rooms, the
   version the server chose, from the client's range.
+
+### filter
+
+The server's chat filter for this player, so the client can offer it in its settings. It needs no version change: a
+client that doesn't know it ignores it, as any unknown channel.
+
+- **Flags**: bit 1 (value 1) the filter is off for this player. Bit 2 (value 2) they may turn it off (never for a child
+  account). A client ignores bits it doesn't know, and any bytes after the first. An empty body, or one over 16 bytes,
+  is ignored whole.
+- **Reading it**: the filter is off only when both bits are set. A stored off on an account that can't change it (value
+  1) counts as on, as the server treats it. So 0 is on and can't be changed, 2 is on and may be turned off, 3 is off
+  and may be changed, and 1 is on and can't be changed.
+- **When**: after every hello the server accepts, once it knows the setting, and after every `/chat filter on`, `off`
+  or `status` answer. Never to a client that hasn't sent hello.
+- **Changing it**: the client runs the command `/chat filter on` or `/chat filter off` for the player. There's no
+  message for it. The server answers with filter again. A client shows no filter setting until a server has sent filter,
+  and forgets it at every server switch and disconnect.
 
 ### The messages in order
 
