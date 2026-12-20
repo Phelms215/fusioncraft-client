@@ -1,0 +1,60 @@
+// chatrooms: chat tabs on the vanilla chat, for servers that speak the chat rooms protocol (docs/PROTOCOL.md).
+// Client only; a server never needs it.
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = 'chatrooms'
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(Integer.parseInt(project.java_version))
+	}
+	withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = Integer.parseInt(project.java_version)
+}
+
+repositories {
+	mavenCentral()
+}
+
+loom {
+	mods {
+		'chatrooms' {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def version = project.version
+	def mcVersion = project.minecraft_range
+	def loaderVersion = project.loader_version
+	inputs.property 'version', version
+	inputs.property 'mcVersion', mcVersion
+	inputs.property 'loaderVersion', loaderVersion
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': version, 'mcVersion': mcVersion, 'loaderVersion': loaderVersion
+	}
+}
+
+test {
+	useJUnitPlatform()
+}
