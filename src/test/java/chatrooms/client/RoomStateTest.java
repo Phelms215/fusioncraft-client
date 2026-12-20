@@ -46,13 +46,15 @@ class RoomStateTest {
 		s.rooms(new Protocol.Rooms(1, List.of(new Protocol.Room("events", "Events", "events", 0),
 				new Protocol.Room("network", "Network", "network", 3), new Protocol.Room("staff", "Staff", "group", 2 | 4)), "network"));
 		assertEquals(List.of("", "events", "network"), s.tabs(), "All first; a hidden-by-default room starts collapsed");
-		s.counted(List.of("network", "events"));
-		s.counted(List.of("network"));
+		assertTrue(s.counted(List.of("network", "events")), "a count changed, so an open strip redraws its badges");
+		assertTrue(s.counted(List.of("network")));
 		assertEquals(2, s.unread("network"));
+		assertFalse(s.counted(List.of("events")), "nothing to redraw: events doesn't count unread");
 		assertEquals(0, s.unread("events"), "events doesn't count unread");
+		assertFalse(s.counted(null), "an untagged line counts nowhere");
 		s.select("network");
 		assertEquals(0, s.unread("network"), "cleared on open");
-		s.counted(List.of("network"));
+		assertFalse(s.counted(List.of("network")), "nothing to redraw: the active tab doesn't count");
 		assertEquals(0, s.unread("network"), "the active tab doesn't count");
 		assertEquals("", s.next(1), "after the last, All");
 		assertEquals("events", s.next(-1));

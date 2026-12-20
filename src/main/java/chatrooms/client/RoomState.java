@@ -116,13 +116,18 @@ public final class RoomState {
 		return tabs.get(Math.floorMod(at + direction, tabs.size()));
 	}
 
-	/** A tagged line arrived: one more unread in each room it names that counts unread and isn't the active tab. */
-	public void counted(List<String> tag) {
+	/**
+	 * A tagged line arrived: one more unread in each room it names that counts unread and isn't the active tab. True when
+	 * a count changed, so an open strip's badges need drawing again.
+	 */
+	public boolean counted(List<String> tag) {
 		if (tag == null || rooms == null) {
-			return;
+			return false;
 		}
-		rooms.rooms().stream().filter(r -> r.countsUnread() && tag.contains(r.id()) && !r.id().equals(active))
-				.forEach(r -> unread.merge(r.id(), 1, Integer::sum));
+		List<Protocol.Room> counts = rooms.rooms().stream()
+				.filter(r -> r.countsUnread() && tag.contains(r.id()) && !r.id().equals(active)).toList();
+		counts.forEach(r -> unread.merge(r.id(), 1, Integer::sum));
+		return !counts.isEmpty();
 	}
 
 	public int unread(String id) {

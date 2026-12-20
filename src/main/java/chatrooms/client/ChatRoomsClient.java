@@ -4,6 +4,7 @@ import chatrooms.client.mixin.ChatComponentAccessor;
 import chatrooms.client.net.Net;
 import chatrooms.protocol.Protocol;
 import com.google.common.collect.MapMaker;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,10 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	/** Mouse-over: whether the strip is expanded (the mouse is on it), and a rebuild the next tick should do. */
 	private static boolean stripExpanded;
 	private static boolean rebuildStrip;
+	/** A count changed while chat is open: the next tick draws the strip's badges again (refreshStrip). */
+	private static boolean refreshBadges;
+	/** The open chat screen's strip widgets (tabs, arrows, "+N", the gear, "+N"'s list), so a refresh can replace them. */
+	private static final List<AbstractWidget> STRIP_WIDGETS = new ArrayList<>();
 
 	@Override
 	public void onInitializeClient() {
@@ -98,6 +103,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 				ScreenEvents.remove(chat).register(sc -> {
 					moreOpen = false;
 					stripExpanded = false;
+					STRIP_WIDGETS.clear();
 				});
 				ScreenKeyboardEvents.allowKeyPress(chat).register((s, key) -> Keys.chatKey(key));
 				ScreenEvents.afterExtract(chat).register((s, graphics) -> {
@@ -111,8 +117,14 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			Keys.tick(mc);
 			if (rebuildStrip) {
 				rebuildStrip = false;
+				refreshBadges = false;
 				if (mc.gui.screen() instanceof ChatScreen chat) {
 					chat.resize(chat.width, chat.height);
+				}
+			} else if (refreshBadges) {
+				refreshBadges = false;
+				if (mc.gui.screen() instanceof ChatScreen chat && STATE.rooms().isPresent()) {
+					refreshStrip(chat);
 				}
 			}
 			selftestTick(mc);
@@ -215,8 +227,8 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	 */
 	public static void added(Component line) {
 		List<String> tag = TAGS.get(line);
-		if (tag != null) {
-			STATE.counted(tag);
+		if (tag != null && STATE.counted(tag)) {
+			refreshBadges = true; // drawn at the next tick's end, once however many lines a tick brings
 		}
 		lastActivity = ticks;
 	}
@@ -361,7 +373,23 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		return config.hideHotbarInChat() ? room : Math.max(40, Math.min(room, width / 2 - 93));
 	}
 
+	/**
+	 * New unread counts while chat is open: only the strip's own widgets are built again. The chat screen isn't
+	 * initialised again (as a resize would), so what's typed, the cursor and the selection stay as they are.
+	 */
+	private static void refreshStrip(ChatScreen chat) {
+		Screens.getWidgets(chat).removeAll(STRIP_WIDGETS);
+		tabStrip(chat, chat.width, chat.height);
+	}
+
+	/** One of the strip's widgets onto the chat screen, remembered for refreshStrip. */
+	private static void addStrip(ChatScreen chat, AbstractWidget widget) {
+		Screens.getWidgets(chat).add(widget);
+		STRIP_WIDGETS.add(widget);
+	}
+
 	private static void tabStrip(ChatScreen chat, int width, int height) {
+		STRIP_WIDGETS.clear(); // an init's widgets are new, and a refresh has just taken the old ones off
 		Minecraft mc = Minecraft.getInstance();
 		List<String> ids = STATE.tabs();
 		List<Strip.Tab> tabs = ids.stream().map(ChatRoomsClient::tab).toList();
@@ -383,7 +411,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			List<Strip.Tab> others = ids.stream().filter(id -> !id.equals(STATE.active())).map(ChatRoomsClient::tab).toList();
 			int slimW = mc.font.width(openT.label()) + config.layout().padding + 4 + 13 * others.size();
 			Strip.Placed whole = new Strip.Placed(2, Math.min(slimW, room - 2), true, true, false);
-			Screens.getWidgets(chat).add(new TabWidget(whole, y, room, openT.label(),
+			addStrip(chat, new TabWidget(whole, y, room, openT.label(),
 					(g, hover) -> {
 						Strip.paintSlim(g, y, openT, others, config);
 						if (hover) {
@@ -396,7 +424,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			Strip.Placed p = fit.tabs().get(k);
 			Strip.Tab t = tabs.get(fit.shown().get(k));
 			boolean isOpen = t.id().equals(STATE.active());
-			Screens.getWidgets(chat).add(new TabWidget(p, y, room, t.label(),
+			addStrip(chat, new TabWidget(p, y, room, t.label(),
 					(g, hover) -> Strip.paintTab(g, p, y, t, isOpen, hover, config), () -> pick(t.id())));
 		}
 		if (fit.left() != null) {
@@ -404,19 +432,19 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			Strip.Placed r = fit.right();
 			boolean leftLive = fit.leftLive();
 			boolean rightLive = fit.rightLive();
-			Screens.getWidgets(chat).add(new TabWidget(l, y, width, "Scroll tabs left",
+			addStrip(chat, new TabWidget(l, y, width, "Scroll tabs left",
 					(g, hover) -> Strip.paintArrow(g, l, y, "<", leftLive, config), () -> scrollTabs(-1)));
-			Screens.getWidgets(chat).add(new TabWidget(r, y, width, "Scroll tabs right",
+			addStrip(chat, new TabWidget(r, y, width, "Scroll tabs right",
 					(g, hover) -> Strip.paintArrow(g, r, y, ">", rightLive, config), () -> scrollTabs(1)));
 		}
 		if (fit.more() != null) {
 			Strip.Placed p = fit.more();
-			Screens.getWidgets(chat).add(new TabWidget(p, y, width, "+" + hidden,
+			addStrip(chat, new TabWidget(p, y, width, "+" + hidden,
 					(g, hover) -> Strip.paintMore(g, p, y, hidden, config), ChatRoomsClient::toggleMore));
 		}
 		if (fit.gear() != null) {
 			Strip.Placed p = fit.gear();
-			Screens.getWidgets(chat).add(new TabWidget(p, y, width, "Settings",
+			addStrip(chat, new TabWidget(p, y, width, "Settings",
 					(g, hover) -> Strip.paintGear(g, p, y, config), ChatRoomsClient::openSettings));
 		}
 		if (moreOpen && hidden > 0) {
@@ -484,7 +512,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			int[] at = Strip.listRow(k, stripY, w, config);
 			int rowY = at[1];
 			Strip.Placed p = new Strip.Placed(at[0], w, true, true, false);
-			Screens.getWidgets(chat).add(new TabWidget(p, rowY, chat.width, t.label(),
+			addStrip(chat, new TabWidget(p, rowY, chat.width, t.label(),
 					(g, hover) -> Strip.paintTab(g, p, rowY, t, false, hover, config), () -> {
 						moreOpen = false;
 						pick(t.id());
