@@ -491,14 +491,18 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		// Too long to fit whole (the hotbar shown, say): every tab but one shrinks to its letter, the whole one being the
 		// tab under the pointer, else the open one. Arrows only if even the letters don't fit.
 		boolean collapse = !Strip.fitsWhole(widths, moreW, gear, config, room);
-		Strip.Hover pointed = collapse ? Strip.hover(tabs, open, moreW, gear, config, mc.font::width, stripPointerX,
+		Strip.Hover pointed = collapse ? Strip.hover(tabs, open, moreW, gear, config, mc.font::width, room, stripPointerX,
 				collapsed != null && collapsed.tabs().equals(tabs) ? collapsed.hover() : null) : null;
 		int wholeIndex = pointed == null ? -1 : pointed.whole();
-		collapsed = collapse ? new Collapsed(tabs, open, moreW, gear, pointed) : null;
+		collapsed = collapse ? new Collapsed(tabs, open, moreW, gear, room, pointed) : null;
 		if (collapse) {
 			widths = Strip.collapsedWidths(tabs, wholeIndex, open, config, mc.font::width);
 		}
 		Strip.Fit fit = Strip.fit(widths, moreW, gear, config, room, stripOffset, openChanged ? open : -1);
+		if (collapse && fit.left() == null && pointed.anchor() >= 0) {
+			// The pointed-at tab stays where its letter was (Strip.collapsedPlace), so the pointer and a click stay on it.
+			fit = Strip.shifted(fit, wholeIndex, Strip.shift(Strip.place(widths, moreW, gear, config), wholeIndex, pointed.anchor(), room));
+		}
 		stripOffset = fit.offset();
 		scrolledFor = STATE.active();
 		int y = Strip.top(height, config);
@@ -578,7 +582,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 
 	/** Mouse-over: the mouse leaving the strip's row (and "+N"'s list) puts the slim strip back. */
 	/** The collapsed strip as last built: what the pointer is checked against each frame. */
-	private record Collapsed(List<Strip.Tab> tabs, int open, int moreW, boolean gear, Strip.Hover hover) {
+	private record Collapsed(List<Strip.Tab> tabs, int open, int moreW, boolean gear, int room, Strip.Hover hover) {
 	}
 
 	private static Collapsed collapsed;
@@ -595,9 +599,9 @@ public final class ChatRoomsClient implements ClientModInitializer {
 		int y = Strip.top(s.height, config);
 		stripPointerX = mouseY >= y && mouseY < y + config.layout().height ? mouseX : -1;
 		Strip.Hover next = Strip.hover(c.tabs(), c.open(), c.moreW(), c.gear(), config, Minecraft.getInstance().font::width,
-				stripPointerX, c.hover());
-		if (next.whole() != c.hover().whole()) {
-			refreshBadges = true; // the in-place rebuild: the chat box isn't touched
+				c.room(), stripPointerX, c.hover());
+		if (next.whole() != c.hover().whole() || next.anchor() != c.hover().anchor()) {
+			refreshBadges = true; // the in-place rebuild (the chat box isn't touched), also when the pointer leaves an anchored tab
 		}
 	}
 

@@ -301,20 +301,46 @@ class StripTest {
 		List<Strip.Tab> tabs = List.of(new Strip.Tab("", "All", 0xc9ced6, 0), new Strip.Tab("events", "Events", 0xf5c542, 0),
 				new Strip.Tab("world.s", "This World", 0x4ade80, 0), new Strip.Tab("network", "Network", 0x60a5fa, 0));
 		int open = 2;
-		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, -1, null).whole(), "off the strip: the open tab");
+		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, -1, null).whole(), "off the strip: the open tab");
 		// As drawn with This World whole, Network's letter is right of it. Point at it: Network becomes whole.
 		Strip.Placed letterN = Strip.place(Strip.collapsedWidths(tabs, open, open, STANDARD, StripTest::width), 0, true, STANDARD).get(3);
 		int x = letterN.x() + letterN.w() - 2;
-		Strip.Hover h = Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, x, null);
+		Strip.Hover h = Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, x, null);
 		assertEquals(3, h.whole());
-		// Whole, Network moves left (This World shrank) and no longer reaches x; it stays whole while the pointer stays.
-		Strip.Placed wholeN = Strip.place(Strip.collapsedWidths(tabs, 3, open, STANDARD, StripTest::width), 0, true, STANDARD).get(3);
-		assertTrue(x >= wholeN.x() + wholeN.w(), "the move this guards against");
-		assertEquals(3, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, x, h).whole(), "no flip back");
-		assertEquals(3, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, wholeN.x() + 1, h).whole());
-		// Leaving the zone: what's under the pointer as now drawn (Network whole) is This World's letter.
-		Strip.Placed letterW = Strip.place(Strip.collapsedWidths(tabs, 3, open, STANDARD, StripTest::width), 0, true, STANDARD).get(2);
-		assertEquals(2, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, letterW.x() + 1, h).whole());
-		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, -1, h).whole(), "off the row again");
+		// Laid out naturally, Network would move left (This World shrank) out from under x; anchored, it stays.
+		Strip.Placed naturalN = Strip.place(Strip.collapsedWidths(tabs, 3, open, STANDARD, StripTest::width), 0, true, STANDARD).get(3);
+		assertTrue(x >= naturalN.x() + naturalN.w(), "the move this guards against");
+		assertEquals(3, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, x, h).whole(), "no flip back");
+		// Leaving the zone to the left: what's under the pointer as drawn (Network anchored) is This World's letter.
+		List<Strip.Placed> drawn = Strip.collapsedPlace(tabs, 3, open, 0, true, STANDARD, StripTest::width, 640, h.anchor());
+		assertEquals(2, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, drawn.get(2).x() + 1, h).whole());
+		assertEquals(open, Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, -1, h).whole(), "off the row again");
+	}
+
+	/** The pointed-at tab is drawn where its letter was, so the pointer, and a click, stay on it. */
+	@Test
+	void thePointedAtTabStaysUnderThePointer() {
+		List<Strip.Tab> tabs = List.of(new Strip.Tab("", "All", 0xc9ced6, 0), new Strip.Tab("events", "Events", 0xf5c542, 0),
+				new Strip.Tab("world.s", "This World", 0x4ade80, 0), new Strip.Tab("network", "Network", 0x60a5fa, 0),
+				new Strip.Tab("private", "Private", 0xc084fc, 0));
+		int open = 2;
+		Strip.Placed letterN = Strip.collapsedPlace(tabs, open, open, 0, true, STANDARD, StripTest::width, 640, -1).get(3);
+		int x = letterN.x() + letterN.w() - 2;
+		Strip.Hover h = Strip.hover(tabs, open, 0, true, STANDARD, StripTest::width, 640, x, null);
+		assertEquals(3, h.whole());
+		assertEquals(letterN.x(), h.anchor());
+		List<Strip.Placed> drawn = Strip.collapsedPlace(tabs, 3, open, 0, true, STANDARD, StripTest::width, 640, h.anchor());
+		Strip.Placed wholeN = drawn.get(3);
+		assertEquals(letterN.x(), wholeN.x(), "whole, Network starts where its letter was");
+		assertTrue(x >= wholeN.x() && x < wholeN.x() + wholeN.w(), "so the pointer is on it, and a click opens it");
+		assertTrue(drawn.get(4).x() >= wholeN.x() + wholeN.w(), "the tabs after it move right, still in order");
+		// No room to spare: the move is cut so the strip still ends within its limit.
+		List<Strip.Placed> natural = Strip.collapsedPlace(tabs, 3, open, 0, true, STANDARD, StripTest::width, 640, -1);
+		Strip.Placed lastNatural = natural.get(natural.size() - 1);
+		int tight = lastNatural.x() + lastNatural.w() + 3;
+		List<Strip.Placed> cut = Strip.collapsedPlace(tabs, 3, open, 0, true, STANDARD, StripTest::width, tight, h.anchor());
+		Strip.Placed last = cut.get(cut.size() - 1);
+		assertTrue(last.x() + last.w() <= tight, "within the limit");
+		assertEquals(natural.get(3).x() + 3, cut.get(3).x(), "moved only as far as fits");
 	}
 }

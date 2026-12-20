@@ -94,39 +94,85 @@ public final class Strip {
 	}
 
 	/**
-	 * The collapsed strip's whole tab, and the stretch of the row (zoneLeft to zoneRight) where the pointer keeps it
-	 * whole. Off the row, it's the open tab with no zone.
+	 * The collapsed strip's whole tab, the stretch of the row (zoneLeft to zoneRight) where the pointer keeps it whole,
+	 * and anchor: the x its letter had when it was pointed at, where it stays (-1: not pointed at). Off the row, it's the
+	 * open tab with no zone.
 	 */
-	public record Hover(int whole, int zoneLeft, int zoneRight) {
+	public record Hover(int whole, int zoneLeft, int zoneRight, int anchor) {
 		boolean holds(int x) {
 			return x >= zoneLeft && x < zoneRight;
 		}
 	}
 
 	/**
-	 * Which tab is whole in the collapsed strip: the one under the pointer in the strip as drawn (shown's whole tab), so
-	 * the player gets what they point at. It stays whole while the pointer is in the zone made of its place as drawn and
-	 * its place once whole, since making it whole moves it (a whole open tab to its left shrinks), and that mustn't
-	 * hand it straight to another tab. Off the row (pointerX -1), or on nothing, the open tab.
+	 * The collapsed strip laid out with tab whole whole. When it was pointed at (anchor 0 or more), it and everything
+	 * after it move right so it starts where its letter was: making it whole shrinks a whole tab to its left, which would
+	 * otherwise slide it out from under the pointer, and a click there would open the next tab. The move is cut so the
+	 * strip still ends within limit.
+	 */
+	public static List<Placed> collapsedPlace(List<Tab> tabs, int whole, int open, int moreW, boolean gear, Config c,
+			ToIntFunction<String> width, int limit, int anchor) {
+		List<Placed> p = place(collapsedWidths(tabs, whole, open, c, width), moreW, gear, c);
+		int d = shift(p, whole, anchor, limit);
+		if (d == 0) {
+			return p;
+		}
+		List<Placed> out = new ArrayList<>();
+		for (int i = 0; i < p.size(); i++) {
+			Placed q = p.get(i);
+			out.add(i >= whole ? new Placed(q.x() + d, q.w(), q.roundLeft(), q.roundRight(), q.divider()) : q);
+		}
+		return out;
+	}
+
+	/** How far right tab whole moves: to its anchor, but no further than keeps the strip's last piece within limit. */
+	public static int shift(List<Placed> placed, int whole, int anchor, int limit) {
+		if (anchor < 0 || whole < 0 || whole >= placed.size()) {
+			return 0;
+		}
+		Placed last = placed.get(placed.size() - 1);
+		return Math.max(0, Math.min(anchor - placed.get(whole).x(), limit - (last.x() + last.w())));
+	}
+
+	/**
+	 * Which tab is whole in the collapsed strip: the one under the pointer in the strip as drawn (shown's whole tab, at
+	 * its anchor), so the player gets what they point at. It's laid out to stay where its letter was (collapsedPlace),
+	 * and stays whole while the pointer is in the zone of its letter and its whole tab. Off the row (pointerX -1), or on
+	 * nothing, the open tab.
 	 */
 	public static Hover hover(List<Tab> tabs, int open, int moreW, boolean gear, Config c, ToIntFunction<String> width,
-			int pointerX, Hover shown) {
+			int limit, int pointerX, Hover shown) {
 		if (pointerX < 0) {
-			return new Hover(open, -1, -1);
+			return new Hover(open, -1, -1, -1);
 		}
 		if (shown != null && shown.holds(pointerX)) {
 			return shown;
 		}
 		int drawn = shown == null ? open : shown.whole();
-		List<Placed> now = place(collapsedWidths(tabs, drawn, open, c, width), moreW, gear, c);
+		List<Placed> now = collapsedPlace(tabs, drawn, open, moreW, gear, c, width, limit, shown == null ? -1 : shown.anchor());
 		for (int k = 0; k < tabs.size(); k++) {
 			Placed p = now.get(k);
 			if (pointerX >= p.x() && pointerX < p.x() + p.w()) {
-				Placed then = place(collapsedWidths(tabs, k, open, c, width), moreW, gear, c).get(k);
-				return new Hover(k, Math.min(p.x(), then.x()), Math.max(p.x() + p.w(), then.x() + then.w()));
+				Placed then = collapsedPlace(tabs, k, open, moreW, gear, c, width, limit, p.x()).get(k);
+				return new Hover(k, Math.min(p.x(), then.x()), Math.max(p.x() + p.w(), then.x() + then.w()), p.x());
 			}
 		}
-		return new Hover(open, -1, -1);
+		return new Hover(open, -1, -1, -1);
+	}
+
+	/** The fit with the room tabs from index fromTab on, and "+N" and the gear, moved right by d. */
+	public static Fit shifted(Fit f, int fromTab, int d) {
+		if (d == 0) {
+			return f;
+		}
+		List<Placed> tabs = new ArrayList<>();
+		for (int i = 0; i < f.tabs().size(); i++) {
+			Placed q = f.tabs().get(i);
+			tabs.add(f.shown().get(i) >= fromTab ? new Placed(q.x() + d, q.w(), q.roundLeft(), q.roundRight(), q.divider()) : q);
+		}
+		Placed more = f.more() == null ? null : new Placed(f.more().x() + d, f.more().w(), f.more().roundLeft(), f.more().roundRight(), false);
+		Placed gear = f.gear() == null ? null : new Placed(f.gear().x() + d, f.gear().w(), true, true, false);
+		return new Fit(f.shown(), tabs, f.left(), f.right(), f.leftLive(), f.rightLive(), more, gear, f.offset(), f.maxOffset());
 	}
 
 	public static int moreWidth(int hidden, Config c, ToIntFunction<String> width) {
