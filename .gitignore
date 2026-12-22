@@ -46,9 +46,6 @@ logs/
 # python (art/skins/tools)
 __pycache__/
 
-# Claude Code agent worktrees
-.claude/worktrees/
-engine/run/
 
 # Loom run folders
 run/

@@ -27,12 +27,15 @@ public final class Protocol {
 	public static final String TAG = "chatrooms:tag";
 	/** The server's chat filter for this player (section 2): server to client only, no version bump. */
 	public static final String FILTER = "chatrooms:filter";
+	/** The server's mention settings for this player (section 2): server to client only, no version bump. */
+	public static final String MENTIONS = "chatrooms:mentions";
 
 	public static final int HELLO_LIMIT = 32;
 	public static final int ROOMS_LIMIT = 4096;
 	public static final int SELECT_LIMIT = 64;
 	public static final int TAG_LIMIT = 256;
 	public static final int FILTER_LIMIT = 16;
+	public static final int MENTIONS_LIMIT = 16;
 	public static final int MAX_ROOMS = 16;
 	public static final int MAX_TAG_ROOMS = 4;
 	public static final int MAX_ID_BYTES = 48;
@@ -70,6 +73,31 @@ public final class Protocol {
 		int flags = body[0] & 0xff;
 		boolean mayChange = (flags & FILTER_MAY_CHANGE) != 0;
 		return Optional.of(new Filter(!((flags & FILTER_OFF) != 0 && mayChange), mayChange));
+	}
+
+	/**
+	 * mentions' flag byte: Discord pings are on; the in-game highlight is on; they may change these (false for a camera or
+	 * child account, whose settings are the member's).
+	 */
+	public static final int MENTIONS_DISCORD_PINGS = 1;
+	public static final int MENTIONS_GAME_HIGHLIGHT = 2;
+	public static final int MENTIONS_MAY_CHANGE = 4;
+
+	/**
+	 * The mention settings as the server has them for this player: whether "@TheirName" in game chat pings their Discord,
+	 * and whether a mention highlights their name in game, with a sound.
+	 */
+	public record Mentions(boolean discordPings, boolean gameHighlight, boolean mayChange) {
+	}
+
+	/** mentions' body: one flag byte; unknown bits and any bytes after it are ignored; empty or over 16 bytes, ignored whole. */
+	public static Optional<Mentions> decodeMentions(byte[] body) {
+		if (body.length < 1 || body.length > MENTIONS_LIMIT) {
+			return Optional.empty();
+		}
+		int flags = body[0] & 0xff;
+		return Optional.of(new Mentions((flags & MENTIONS_DISCORD_PINGS) != 0, (flags & MENTIONS_GAME_HIGHLIGHT) != 0,
+				(flags & MENTIONS_MAY_CHANGE) != 0));
 	}
 
 	/** The hello this client sends: it speaks version 1 only. */

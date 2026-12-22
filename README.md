@@ -39,8 +39,11 @@ Menu. Every change shows at once.
   colour is, the colour bar beside each chat line, and unread badges or numbers.
 - **Hiding**: when the tabs show (only with chat open, always, for a few seconds after new lines, or by a key), whether
   they expand when the mouse is over them, the corner strip's badges and opacity, whether the hotbar shows while chat
-  is open, how many lines the chat keeps (set by More Chat History instead, if you have it), and the chat tabs on or
-  off (off is vanilla chat, from the next start).
+  is open, how many lines the chat keeps (set by More Chat History instead, if you have it), the chat tabs on or off
+  (off is vanilla chat, from the next start), and, on a server that offers one, its chat filter on or off (the same as
+  typing `/chat filter on` or `off`; a child account keeps it on). On a server that offers them, your mention settings
+  too: whether "@YourName" pings you on Discord, and whether a mention highlights your name in game with a sound (the
+  same as `/mentions discord on` or `off`, and `/mentions game on` or `off`).
 - **Controls**: next and previous tab, show or hide the tabs, open the settings, and go to tab 1 to 9 or to All. They're
   also under "FusionCraft Client" in Options, Controls, Key Binds. All start unbound. Pick keys that don't type a
   character: with chat open, a tab key acts instead of typing, so a letter or number bound to one couldn't be typed
@@ -56,14 +59,6 @@ The mod saves nothing else: no chat text, no room lists.
 ## Building
 
 `./gradlew build` (JDK 25; Gradle fetches it if needed). The jar is in `build/libs/`.
-
-The Minecraft 1.21.1 build (for the Cobblemon world) is its own Gradle build in `mc-1.21.1/`:
-`./gradlew -p mc-1.21.1 build` from here, and its jar is in `mc-1.21.1/build/libs/`. It shares the root's
-Minecraft-free code and tests (the protocol, room state and config, copied in at build time), and has its own
-entrypoint, mixins and network glue on 1.21.1's names and Fabric API 0.116.
-
-`tools/vectors.py` makes the protocol's test vectors with a reference encoder; CI checks they match the spec.
-`docs/SPIKE-6562.md` records how 26.4 and Fabric API behave where the mod depends on them.
 
 ## Licence and contributing
 

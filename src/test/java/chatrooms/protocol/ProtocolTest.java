@@ -149,4 +149,24 @@ class ProtocolTest {
 		assertEquals(Optional.empty(), Protocol.decodeFilter(new byte[0]), "empty");
 		assertEquals(Optional.empty(), Protocol.decodeFilter(new byte[Protocol.FILTER_LIMIT + 1]), "over its limit");
 	}
+
+	@Test
+	void mentionsReadsItsFlagByte() {
+		assertEquals(Optional.of(new Protocol.Mentions(true, true, true)), Protocol.decodeMentions(new byte[] {0x07}), "both on, may change");
+		assertEquals(Optional.of(new Protocol.Mentions(false, true, true)), Protocol.decodeMentions(new byte[] {0x06}), "pings off");
+		assertEquals(Optional.of(new Protocol.Mentions(true, false, true)), Protocol.decodeMentions(new byte[] {0x05}), "highlight off");
+		assertEquals(Optional.of(new Protocol.Mentions(false, false, true)), Protocol.decodeMentions(new byte[] {0x04}), "both off");
+		assertEquals(Optional.of(new Protocol.Mentions(true, true, false)), Protocol.decodeMentions(new byte[] {0x03}),
+				"both on, can't change: a later server may say so for a camera or child account");
+	}
+
+	@Test
+	void mentionsIgnoresUnknownBitsAndExtraBytesButNotTooMany() {
+		assertEquals(Optional.of(new Protocol.Mentions(false, true, true)), Protocol.decodeMentions(new byte[] {(byte) 0xF6, 9, 9}));
+		byte[] sixteen = new byte[Protocol.MENTIONS_LIMIT];
+		sixteen[0] = 0x07;
+		assertEquals(Optional.of(new Protocol.Mentions(true, true, true)), Protocol.decodeMentions(sixteen), "at its limit");
+		assertEquals(Optional.empty(), Protocol.decodeMentions(new byte[0]), "empty");
+		assertEquals(Optional.empty(), Protocol.decodeMentions(new byte[Protocol.MENTIONS_LIMIT + 1]), "over its limit");
+	}
 }

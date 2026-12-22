@@ -329,12 +329,13 @@ public final class SettingsScreen extends Screen {
 						historySlider(0, 0))
 				.row(cycle(0, 0, "hide_hotbar_in_chat", new Boolean[] {false, true}, config.hideHotbarInChat(),
 						v -> v ? "hide" : "show", v -> set(config.toBuilder().hideHotbarInChat(v).build())),
-						filterButton(0, 0)));
+						filterButton(0, 0))
+				.row(mentionsButton(0, 0, true), mentionsButton(0, 0, false)));
 	}
 
-	/** The Chat filter button on screen, and the server's state it last showed. */
+	/** The Chat filter button on screen, and which of the server's sayings it last showed (Said.times). */
 	private CycleButton<Boolean> filter;
-	private Optional<Protocol.Filter> filterShown = Optional.empty();
+	private int filterShown = -1;
 
 	/**
 	 * The server's own chat filter: it shows what the server last said, and changing it runs the server's
@@ -343,31 +344,77 @@ public final class SettingsScreen extends Screen {
 	 */
 	private CycleButton<Boolean> filterButton(int x, int y) {
 		filter = onOff(x, y, "chat_filter", true, on -> {
-			if (ChatRoomsClient.filter.map(Protocol.Filter::mayChange).orElse(false) && minecraft.getConnection() != null) {
+			if (ChatRoomsClient.FILTER.get().map(Protocol.Filter::mayChange).orElse(false) && minecraft.getConnection() != null) {
 				minecraft.getConnection().sendCommand("chat filter " + (on ? "on" : "off"));
 			}
 		});
-		filterShown = ChatRoomsClient.filter;
-		showFilter(filter, filterShown);
+		filterShown = ChatRoomsClient.FILTER.times();
+		showFilter(filter, ChatRoomsClient.FILTER.get(), ChatRoomsClient.speaksThisSession);
 		return filter;
 	}
 
-	static void showFilter(CycleButton<Boolean> b, Optional<Protocol.Filter> f) {
+	/** {@code speaks}: the chat tabs were on at the game's start, so a server can offer its filter (switching takes a restart). */
+	static void showFilter(CycleButton<Boolean> b, Optional<Protocol.Filter> f, boolean speaks) {
 		b.setValue(f.map(Protocol.Filter::on).orElse(true)); // resets the tooltip to the help line, so it comes first
 		b.active = f.map(Protocol.Filter::mayChange).orElse(false);
 		if (!b.active) {
-			b.setTooltip(Tooltip.create(Component.translatable(f.isEmpty() ? "chatrooms.settings.chat_filter.unavailable"
-					: "chatrooms.settings.chat_filter.locked")));
+			b.setTooltip(Tooltip.create(Component.translatable(f.isPresent() ? "chatrooms.settings.chat_filter.locked"
+					: speaks ? "chatrooms.settings.chat_filter.unavailable" : "chatrooms.settings.chat_filter.tabs_off")));
 		}
 	}
 
-	/** The server's answer to a change, or a filter message while the screen is open, shows at once. */
+	/** The two mention buttons on screen, and which of the server's sayings they last showed (Said.times). */
+	private CycleButton<Boolean> pings;
+	private CycleButton<Boolean> highlight;
+	private int mentionsShown = -1;
+
+	/**
+	 * The player's mention settings: whether "@YourName" in game chat pings their Discord,
+	 * and whether a mention highlights their name in game, with a sound. Like the Chat filter, each shows what the server
+	 * last said, and changing it runs the server's "/mentions discord on|off" or "/mentions game on|off" for the player;
+	 * the server answers with both again. Greyed, saying why, until a server has said them.
+	 */
+	private CycleButton<Boolean> mentionsButton(int x, int y, boolean discord) {
+		CycleButton<Boolean> b = onOff(x, y, discord ? "mention_pings" : "mention_highlight", true, on -> {
+			if (ChatRoomsClient.MENTIONS.get().map(Protocol.Mentions::mayChange).orElse(false) && minecraft.getConnection() != null) {
+				minecraft.getConnection().sendCommand(MentionToggles.command(discord, on));
+			}
+		});
+		if (discord) {
+			pings = b;
+		} else {
+			highlight = b;
+		}
+		mentionsShown = ChatRoomsClient.MENTIONS.times();
+		showMentions(b, discord, ChatRoomsClient.MENTIONS.get(), ChatRoomsClient.speaksThisSession);
+		return b;
+	}
+
+	static void showMentions(CycleButton<Boolean> b, boolean discord, Optional<Protocol.Mentions> m, boolean speaks) {
+		MentionToggles.View v = MentionToggles.view(m, discord, speaks);
+		b.setValue(v.value()); // resets the tooltip to the help line, so it comes first
+		b.active = v.active();
+		if (!v.active()) {
+			b.setTooltip(Tooltip.create(Component.translatable(v.reason())));
+		}
+	}
+
+	/**
+	 * The server's answer to a change, or a filter or mentions message while the screen is open, shows at once. Every
+	 * saying redraws, a repeat included: a refused change is answered with the same settings, and the toggle the player
+	 * clicked has to go back to them.
+	 */
 	@Override
 	public void tick() {
 		super.tick();
-		if (filter != null && !ChatRoomsClient.filter.equals(filterShown)) {
-			filterShown = ChatRoomsClient.filter;
-			showFilter(filter, filterShown);
+		if (filter != null && ChatRoomsClient.FILTER.times() != filterShown) {
+			filterShown = ChatRoomsClient.FILTER.times();
+			showFilter(filter, ChatRoomsClient.FILTER.get(), ChatRoomsClient.speaksThisSession);
+		}
+		if (pings != null && highlight != null && ChatRoomsClient.MENTIONS.times() != mentionsShown) {
+			mentionsShown = ChatRoomsClient.MENTIONS.times();
+			showMentions(pings, true, ChatRoomsClient.MENTIONS.get(), ChatRoomsClient.speaksThisSession);
+			showMentions(highlight, false, ChatRoomsClient.MENTIONS.get(), ChatRoomsClient.speaksThisSession);
 		}
 	}
 

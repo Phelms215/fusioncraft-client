@@ -61,7 +61,14 @@ public final class ChatRoomsClient implements ClientModInitializer {
 	 * The server's chat filter for this player, from its last filter message (docs/PROTOCOL.md section 2); empty on a
 	 * server that hasn't sent one, which then has none to change. Client thread only, like STATE.
 	 */
-	public static java.util.Optional<chatrooms.protocol.Protocol.Filter> filter = java.util.Optional.empty();
+	public static final Said<chatrooms.protocol.Protocol.Filter> FILTER = new Said<>();
+	/**
+	 * The server's mention settings for this player, from its last mentions message (docs/PROTOCOL.md section 2); empty on
+	 * a server that hasn't sent one, which then has none to change. Client thread only, like STATE.
+	 */
+	public static final Said<chatrooms.protocol.Protocol.Mentions> MENTIONS = new Said<>();
+	/** The chat tabs were on when the game started, so the protocol is registered (switching them takes a restart). */
+	public static boolean speaksThisSession;
 	private static Config config = Config.DEFAULTS;
 	/** Each tagged line's rooms, by the line's Component object (weak keys compare by identity). Client thread only. */
 	private static final Map<Component, List<String>> TAGS = new MapMaker().weakKeys().makeMap();
@@ -95,6 +102,7 @@ public final class ChatRoomsClient implements ClientModInitializer {
 			return;
 		}
 		Net.register();
+		speaksThisSession = true;
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay) {
 				taken(message, STATE.take());

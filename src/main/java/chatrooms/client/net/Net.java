@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * The protocol's five channels on Fabric (docs/PROTOCOL.md section 1): play only, raw bodies, parsed by Protocol inside
+ * The protocol's six channels on Fabric (docs/PROTOCOL.md section 1): play only, raw bodies, parsed by Protocol inside
  * the receivers, so a bad payload is ignored, never a disconnect. Hello goes out each time the client enters play.
  */
 public final class Net {
@@ -20,6 +20,7 @@ public final class Net {
 	public static final CustomPacketPayload.Type<Raw> ROOMS = Raw.type(Protocol.ROOMS);
 	public static final CustomPacketPayload.Type<Raw> TAG = Raw.type(Protocol.TAG);
 	public static final CustomPacketPayload.Type<Raw> FILTER = Raw.type(Protocol.FILTER);
+	public static final CustomPacketPayload.Type<Raw> MENTIONS = Raw.type(Protocol.MENTIONS);
 
 	/**
 	 * The channels and receivers, and hello on each play JOIN. Only for a client that speaks the protocol (config: off,
@@ -31,6 +32,7 @@ public final class Net {
 		PayloadTypeRegistry.clientboundPlay().register(ROOMS, Raw.codec(ROOMS, Protocol.ROOMS_LIMIT));
 		PayloadTypeRegistry.clientboundPlay().register(TAG, Raw.codec(TAG, Protocol.TAG_LIMIT));
 		PayloadTypeRegistry.clientboundPlay().register(FILTER, Raw.codec(FILTER, Protocol.FILTER_LIMIT));
+		PayloadTypeRegistry.clientboundPlay().register(MENTIONS, Raw.codec(MENTIONS, Protocol.MENTIONS_LIMIT));
 		ClientPlayNetworking.registerGlobalReceiver(ROOMS, (p, ctx) -> Protocol.acceptRooms(p.body(), Protocol.CLIENT_HELLO).ifPresentOrElse(r -> {
 			ChatRoomsClient.STATE.rooms(r);
 			if (ChatRoomsClient.selftest()) { // a room list is the player's own business: never in an ordinary log
@@ -43,13 +45,18 @@ public final class Net {
 				t -> ChatRoomsClient.STATE.tag(t.rooms()),
 				() -> ChatRoomsClient.LOGGER.info("CHATROOMS ignored an invalid tag payload ({} bytes)", p.body().length)));
 		ClientPlayNetworking.registerGlobalReceiver(FILTER, (p, ctx) -> Protocol.decodeFilter(p.body()).ifPresentOrElse(
-				f -> ChatRoomsClient.filter = java.util.Optional.of(f),
+				ChatRoomsClient.FILTER::said,
 				() -> ChatRoomsClient.LOGGER.info("CHATROOMS ignored an invalid filter payload ({} bytes)", p.body().length)));
+		ClientPlayNetworking.registerGlobalReceiver(MENTIONS, (p, ctx) -> Protocol.decodeMentions(p.body()).ifPresentOrElse(
+				ChatRoomsClient.MENTIONS::said,
+				() -> ChatRoomsClient.LOGGER.info("CHATROOMS ignored an invalid mentions payload ({} bytes)", p.body().length)));
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			// Room state belongs to the session (section 4): a switch keeps the active tab; only a waiting tag goes.
 			ChatRoomsClient.STATE.take();
-			// The filter's state is each server's: until this one says (after the hello), there's none to change.
-			ChatRoomsClient.filter = java.util.Optional.empty();
+			// The filter's and the mention settings' state is each server's: until this one says (after the hello), there's
+			// none to change.
+			ChatRoomsClient.FILTER.forget();
+			ChatRoomsClient.MENTIONS.forget();
 			if (ChatRoomsClient.selftest()) {
 				ChatRoomsClient.LOGGER.info("CHATROOMS play JOIN: hello v{}", Protocol.VERSION);
 			}
@@ -64,7 +71,8 @@ public final class Net {
 			client.execute(() -> {
 				ChatRoomsClient.STATE.reset();
 				ChatRoomsClient.RECIPIENTS.reset();
-				ChatRoomsClient.filter = java.util.Optional.empty();
+				ChatRoomsClient.FILTER.forget();
+				ChatRoomsClient.MENTIONS.forget();
 			});
 		});
 	}

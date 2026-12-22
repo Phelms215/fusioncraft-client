@@ -33,6 +33,7 @@ This protocol lets a server sort its chat into rooms, and lets a client show the
 | `chatrooms:select` | client to server | String room id | 64 bytes |
 | `chatrooms:tag` | server to client | VarInt n (1-4); n × String room id | 256 bytes |
 | `chatrooms:filter` | server to client | Byte flags (any bytes after it are ignored) | 16 bytes |
+| `chatrooms:mentions` | server to client | Byte flags (any bytes after it are ignored) | 16 bytes |
 
 ### Fields
 
@@ -69,6 +70,25 @@ client that doesn't know it ignores it, as any unknown channel.
 - **Changing it**: the client runs the command `/chat filter on` or `/chat filter off` for the player. There's no
   message for it. The server answers with filter again. A client shows no filter setting until a server has sent filter,
   and forgets it at every server switch and disconnect.
+
+### mentions
+
+The player's mention settings, so the client can offer them in its settings: whether "@TheirName" in game chat pings
+their Discord, and whether a mention highlights their name in game, with a sound. Like filter, it needs no version
+change.
+
+- **Flags**: bit 1 (value 1) Discord pings are on. Bit 2 (value 2) the in-game highlight is on. Bit 3 (value 4) they may
+  change these (never a camera or child account, whose settings are the member's). A client ignores bits it doesn't
+  know, and any bytes after the first. An empty body, or one over 16 bytes, is ignored whole.
+- **When**: after every hello the server accepts, once it has read the settings, and after every `/mentions discord` or
+  `/mentions game` `on`, `off` or `status` answer. The server reads them again at each hello, since they can also be
+  changed outside the game. After any `/mentions` call that gets no settings back (a refused change, a change the
+  server couldn't complete, or a `status` whose read failed), it sends the settings it last knew again, if it has any,
+  so the client's toggle goes back. Never to a client that hasn't sent hello. When the server can't read them at hello,
+  or the account may not see them, it sends nothing.
+- **Changing them**: the client runs `/mentions discord on` or `off`, or `/mentions game on` or `off`, for the player.
+  There's no message for it. The server answers with mentions again. A client shows no mention settings until a server
+  has sent mentions, and forgets them at every server switch and disconnect.
 
 ### The messages in order
 
